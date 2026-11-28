@@ -89,23 +89,38 @@ export async function alertasSeguranca(
 }
 
 /**
- * O GT06 manda a ignição em pacote separado: na saída, o carro já anda alguns segundos antes do
- * "ignição ligada" chegar, e a última ignição conhecida ainda é "desligada". Para não alarmar
- * à toa, só confirma reboque se nos últimos 3 minutos: nenhuma posição veio com ignição ligada,
- * houve pelo menos 3 posições andando (≥ 10 km/h) e o veículo se deslocou ao menos 300 m.
+ * O GT06 manda a ignição em pacote separado e atrasado: na saída o carro anda de 10 s a mais de
+ * 2 min antes do "ignição ligada" chegar (com o aparelho dormindo, o primeiro status demora).
+ * Por isso só confirma reboque quando o veículo está andando direto há pelo menos 4 minutos
+ * (desde a última parada) sem NENHUM sinal de ignição ligada, com o aparelho dizendo "desligada"
+ * em movimento, 5+ posições andando e deslocamento de 500 m ou mais. Reboque de verdade continua avisado, só uns minutos depois.
  */
+const REBOQUE_MIN_ANDANDO = 4;
 async function reboqueConfirmado(db: SupabaseClient, veiculoId: string, quando: string) {
-  const desde = new Date(Date.parse(quando) - 3 * 60_000).toISOString();
+  const fim = Date.parse(quando);
+  const desde = new Date(fim - (REBOQUE_MIN_ANDANDO + 6) * 60_000).toISOString();
   const { data } = await db.from('rastreio_posicoes').select('lat, lng, velocidade, ignicao, registrado_em')
-    .eq('veiculo_id', veiculoId).gte('registrado_em', desde).lte('registrado_em', quando).order('registrado_em').limit(200);
+    .eq('veiculo_id', veiculoId).gte('registrado_em', desde).lte('registrado_em', quando).order('registrado_em').limit(400);
   const pts = data || [];
-  if (pts.some(q => q.ignicao === true)) return false;
-  if (pts.filter(q => Number(q.velocidade) >= 10).length < 3) return false;
-  const a = pts[0], b = pts[pts.length - 1];
+  if (!pts.length) return false;
+  // Começo do movimento: logo depois da última posição parada (< 5 km/h) da janela
+  let ini = 0;
+  for (let k = pts.length - 1; k >= 0; k--) if (Number(pts[k].velocidade) < 5) { ini = k + 1; break; }
+  const run = pts.slice(ini);
+  if (!run.length) return false;
+  // Se a janela inteira é movimento, ele começou antes dela: conta como tempo suficiente
+  const inicioMov = ini === 0 ? fim - (REBOQUE_MIN_ANDANDO + 6) * 60_000 : Date.parse(run[0].registrado_em);
+  if (fim - inicioMov < REBOQUE_MIN_ANDANDO * 60_000) return false;
+  if (run.some(q => q.ignicao === true)) return false;
+  // Alguns aparelhos passam a viagem inteira sem mandar a ignição: só alarma se ele DISSE
+  // "desligada" durante o movimento (não basta a última leitura de antes de sair).
+  if (!run.some(q => q.ignicao === false && Number(q.velocidade) >= 10)) return false;
+  if (run.filter(q => Number(q.velocidade) >= 10).length < 5) return false;
+  const a = run[0], b = run[run.length - 1];
   const rad = (g: number) => (g * Math.PI) / 180;
   const dLat = rad(b.lat - a.lat), dLng = rad(b.lng - a.lng);
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
-  return 2 * 6371000 * Math.asin(Math.sqrt(h)) >= 300;
+  return 2 * 6371000 * Math.asin(Math.sqrt(h)) >= 500;
 }
 
 /** Cron diário: rastreador sem comunicar há N dias (config do instalador). Avisa 1 vez por sumiço. */

@@ -1,13 +1,14 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { Loader2, Navigation, Bell, BellRing, Route, Lock, Unlock, Share2, LogOut, KeyRound, Gauge, Power, AlertTriangle, X, MapPin, Satellite, Signal, Battery, BatteryCharging, Shield, Wallet, Siren } from 'lucide-react';
+import { Loader2, Navigation, Bell, BellRing, Route, Lock, Unlock, Share2, LogOut, KeyRound, Gauge, Power, AlertTriangle, X, MapPin, Satellite, Signal, Battery, BatteryCharging, Shield, Wallet, Siren, Settings } from 'lucide-react';
 import { situacao, SITUACAO_INFO, haQuanto, fmtDataHora, fmtHora, linkMapa, barrasSinal, type Veiculo } from '../rastreio/shared';
 import GraficoVelocidade from '../rastreio/GraficoVelocidade';
 import type { PontoTrajeto } from '../rastreio/MapaRastreio';
 import { analisarTrajeto, fmtDuracao } from '../rastreio/analise';
 import CercasApp from './CercasApp';
 import ContaApp from './ContaApp';
+import ConfigApp from './ConfigApp';
 
 const MapaRastreio = dynamic(() => import('../rastreio/MapaRastreio'), { ssr: false });
 
@@ -18,7 +19,7 @@ type Dados = {
   veiculos: Veiculo[];
   alertas: { id: number; veiculo_id: string; tipo: string; mensagem: string; ocorrido_em: string }[];
 };
-type Aba = 'mapa' | 'trajeto' | 'cercas' | 'alertas' | 'conta';
+type Aba = 'mapa' | 'trajeto' | 'cercas' | 'alertas' | 'ajustes' | 'conta';
 
 const MOTIVOS = ['Meu veículo foi roubado ou furtado', 'Não reconheço o uso agora', 'Outro motivo'];
 const hojeISO = () => new Date().toLocaleDateString('en-CA');
@@ -364,6 +365,7 @@ export default function MeuRastreioPage() {
             {veiculo && aba === 'cercas' && <CercasApp veiculo={veiculo} cor={cor} />}
 
             {aba === 'conta' && <ContaApp cor={cor} />}
+            {veiculo && aba === 'ajustes' && <ConfigApp veiculo={veiculo} cor={cor} onNotificacoes={abrirPrefs} onPin={() => { setModal('pin'); setPin(''); setPinNovo(''); setMsg(null); }} />}
 
             {aba === 'alertas' && (
               <section aria-label="Alertas" className="space-y-2">
@@ -384,11 +386,11 @@ export default function MeuRastreioPage() {
       )}
 
       <nav aria-label="Menu" className="fixed bottom-0 inset-x-0 bg-[#0B1120]/95 backdrop-blur border-t border-white/10" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
-        <div className={`max-w-lg mx-auto grid ${dados.cliente.titular !== false ? 'grid-cols-5' : 'grid-cols-4'}`}>
-          {([['mapa', 'Mapa', Navigation], ['trajeto', 'Trajeto', Route], ['cercas', 'Cercas', Shield], ['alertas', 'Alertas', Bell],
+        <div className={`max-w-lg mx-auto grid ${dados.cliente.titular !== false ? 'grid-cols-6' : 'grid-cols-5'}`}>
+          {([['mapa', 'Mapa', Navigation], ['trajeto', 'Trajeto', Route], ['cercas', 'Cercas', Shield], ['alertas', 'Alertas', Bell], ['ajustes', 'Ajustes', Settings],
             ...(dados.cliente.titular !== false ? [['conta', 'Conta', Wallet] as const] : [])] as const).map(([k, nome, Icone]) => (
             <button key={k} onClick={() => (k === 'alertas' ? abrirAlertas() : setAba(k))} aria-current={aba === k ? 'page' : undefined}
-              className="min-h-16 flex flex-col items-center justify-center gap-1 text-[11px] font-black relative"
+              className="min-h-16 flex flex-col items-center justify-center gap-1 text-[10px] font-black relative"
               style={{ color: aba === k ? cor : '#94A3B8' }}>
               <Icone size={20} />{nome}
               {k === 'alertas' && novos > 0 && <span className="absolute top-2 left-1/2 ml-2 min-w-4 h-4 px-1 rounded-full bg-red-500 text-white text-[10px] flex items-center justify-center">{novos}</span>}

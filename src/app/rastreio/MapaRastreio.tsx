@@ -1,9 +1,9 @@
 "use client";
 import { useEffect, useState } from 'react';
-import { MapContainer, TileLayer, Marker, Polyline, Polygon, Tooltip, Circle, CircleMarker, useMap, useMapEvents } from 'react-leaflet';
+import { MapContainer, TileLayer, Marker, Polyline, Polygon, Tooltip, Popup, Circle, CircleMarker, useMap, useMapEvents } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { situacao, SITUACAO_INFO, type Veiculo } from './shared';
+import { situacao, SITUACAO_INFO, linkMapa, linkRota, linkStreetView, type Veiculo } from './shared';
 
 export type PontoTrajeto = { lat: number; lng: number; velocidade?: number | null; registrado_em?: string };
 export type CercaMapa = { id: string; nome: string; lat: number; lng: number; raio_m: number; ativo?: boolean; tipo?: string; poligono?: [number, number][] | null };
@@ -165,6 +165,24 @@ export default function MapaRastreio({
               <b>{v.placa}</b>{v.descricao ? ` · ${v.descricao}` : ''}<br />
               {v.bloqueado ? 'BLOQUEADO · ' : ''}{SITUACAO_INFO[situacao(v)].label} · {Math.round(Number(v.ultima_velocidade || 0))} km/h
             </Tooltip>
+            {/* Toque no pin: abrir o local no Google Maps, ver a rua (Street View) ou traçar rota até o veículo */}
+            <Popup offset={[0, -10]} minWidth={210}>
+              <div style={{ fontFamily: 'system-ui, sans-serif' }}>
+                <p style={{ margin: '0 0 8px', fontWeight: 900, fontSize: 14 }}>{v.placa}{v.descricao ? ` · ${v.descricao}` : ''}</p>
+                <div style={{ display: 'grid', gap: 6 }}>
+                  {([
+                    ['Street View (ver a rua)', linkStreetView(v.ultima_lat!, v.ultima_lng!), '#0EA5E9'],
+                    ['Como chegar', linkRota(v.ultima_lat!, v.ultima_lng!), '#22C55E'],
+                    ['Abrir no Google Maps', linkMapa(v.ultima_lat!, v.ultima_lng!), '#334155'],
+                  ] as const).map(([rotulo, href, cor]) => (
+                    <a key={rotulo} href={href} target="_blank" rel="noreferrer"
+                      style={{ display: 'block', textAlign: 'center', padding: '10px 12px', borderRadius: 10, background: cor, color: '#fff', fontWeight: 800, fontSize: 13, textDecoration: 'none' }}>
+                      {rotulo}
+                    </a>
+                  ))}
+                </div>
+              </div>
+            </Popup>
           </Marker>
         ))}
       </MapContainer>

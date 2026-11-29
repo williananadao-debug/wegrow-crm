@@ -69,6 +69,7 @@ export function mascaraDocumento(s: string) {
 // ?q= dava erro no celular. Coordenada com 6 casas (≈ 10 cm) para o link não ficar gigante.
 const coord = (lat: number, lng: number) => `${Number(lat).toFixed(6)},${Number(lng).toFixed(6)}`;
 export const linkMapa = (lat: number, lng: number) => `https://www.google.com/maps/search/?api=1&query=${coord(lat, lng)}`;
+export const linkRota = (lat: number, lng: number) => `https://www.google.com/maps/dir/?api=1&destination=${coord(lat, lng)}&travelmode=driving`;
 export const linkStreetView = (lat: number, lng: number) => `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${coord(lat, lng)}`;
 
 /** Sinal do chip em barras 0-4 (GT06 manda 0-4; outros mandam 0-31 ou dBm negativo). */

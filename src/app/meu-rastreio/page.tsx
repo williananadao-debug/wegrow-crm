@@ -286,6 +286,7 @@ export default function MeuRastreioPage() {
                 {veiculo.ultima_lat != null
                   ? <MapaRastreio veiculos={[veiculo]} selecionadoId={veiculo.id} chaveEnquadrar={veiculo.id} altura="h-[42vh] min-h-[260px]" />
                   : <div className="h-[42vh] min-h-[260px] rounded-2xl border border-white/10 flex items-center justify-center text-slate-400 text-sm px-6 text-center">Aguardando o primeiro sinal do rastreador.</div>}
+                {veiculo.ultima_lat != null && <p className="text-[11px] text-slate-500 text-center -mt-1">Toque no veículo no mapa para ver a rua (Street View) ou traçar a rota até ele.</p>}
                 <section aria-label="Situação" className="grid grid-cols-3 gap-2 bg-[#0F172A] border border-white/10 rounded-2xl p-4">
                   <div>
                     <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Agora</p>

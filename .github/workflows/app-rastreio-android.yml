@@ -12,6 +12,8 @@ on:
   push:
     branches: [main]
     paths: ['apps/rastreio-nativo/**', '.github/workflows/app-rastreio-android.yml']
+permissions:
+  contents: write
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -63,3 +65,13 @@ jobs:
         with:
           name: apk-${{ matrix.marca }}
           path: apps/rastreio-nativo/android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Copiar com o nome da marca
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk ${{ matrix.marca }}.apk
+      # Link aberto, sem login: .../releases/download/app-rastreio/<marca>.apk (sobrescreve a cada build)
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: app-rastreio
+          name: App Rastreio (Android, teste)
+          body: APKs de teste do app do cliente do Rastreio. Gerados automaticamente a cada atualização.
+          prerelease: true
+          files: apps/rastreio-nativo/${{ matrix.marca }}.apk

@@ -39,7 +39,7 @@ jobs:
           node -e "
             const fs=require('fs');const m=JSON.parse(fs.readFileSync('$M/marca.json','utf8'));
             const c=JSON.parse(fs.readFileSync('capacitor.config.json','utf8'));
-            c.appId=m.appId;c.appName=m.appName;c.plugins.SplashScreen.backgroundColor=m.cor;
+            c.appId=m.appId;c.appName=m.appName;c.plugins.SplashScreen.backgroundColor=m.cor;if(m.marca)c.appendUserAgent='WeGrowMarca/'+m.marca;
             fs.writeFileSync('capacitor.config.json',JSON.stringify(c,null,2));
             fs.writeFileSync('cor.txt',m.cor);console.log(m.appName,m.appId);"
           mkdir -p assets && cp $M/icon.png $M/splash.png assets/

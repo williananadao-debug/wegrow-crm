@@ -176,6 +176,15 @@ export default function MeuRastreioPage() {
   const [senhaApp, setSenhaApp] = useState('');
   const [erroLogin, setErroLogin] = useState('');
   const [entrandoSenha, setEntrandoSenha] = useState(false);
+  // Marca do app (ex.: STEIL) para a tela de login: user-agent do app nativo, ?marca= ou o que ficou salvo.
+  const [marca, setMarca] = useState<{ nome: string; logo: string | null; cor: string } | null>(null);
+  useEffect(() => {
+    if (!semSessao) return;
+    let m = (navigator.userAgent.match(/WeGrowMarca\/([a-z0-9-]+)/i)?.[1] || new URLSearchParams(location.search).get('marca') || '').toLowerCase();
+    try { if (m) localStorage.setItem('rastreio_marca', m); else m = localStorage.getItem('rastreio_marca') || ''; } catch { /* sem storage */ }
+    if (!m) return;
+    fetch(`/api/rastreio/app/marca?m=${encodeURIComponent(m)}`).then(r => (r.ok ? r.json() : null)).then(j => { if (j?.nome) setMarca(j); }).catch(() => null);
+  }, [semSessao]);
   const entrarComSenha = async (e: React.FormEvent) => {
     e.preventDefault();
     setEntrandoSenha(true); setErroLogin('');
@@ -191,8 +200,12 @@ export default function MeuRastreioPage() {
   if (semSessao) {
     return (
       <main className="min-h-[100dvh] bg-[#0B1120] text-white flex flex-col items-center justify-center p-6 text-center gap-3">
-        <Navigation size={40} className="text-sky-400" />
-        <h1 className="text-xl font-black">Acesso ao rastreamento</h1>
+        {marca?.logo
+          // eslint-disable-next-line @next/next/no-img-element
+          ? <img src={marca.logo} alt={marca.nome} className="w-20 h-20 rounded-2xl object-contain" />
+          : <Navigation size={40} style={{ color: marca?.cor || '#38BDF8' }} />}
+        {marca && <p className="text-lg font-black tracking-wide">{marca.nome}</p>}
+        <h1 className={marca ? 'text-sm font-bold text-slate-300' : 'text-xl font-black'}>Acesso ao rastreamento</h1>
         <form onSubmit={entrarComSenha} className="w-full max-w-xs mt-2 space-y-2 text-left">
           <label htmlFor="login-app" className="text-[11px] font-black uppercase tracking-widest text-slate-500">CPF, CNPJ ou celular</label>
           <input id="login-app" inputMode="numeric" autoComplete="username" value={loginApp} onChange={e => setLoginApp(e.target.value)}
@@ -201,7 +214,7 @@ export default function MeuRastreioPage() {
           <input id="senha-app" type="password" autoComplete="current-password" autoCapitalize="none" value={senhaApp} onChange={e => setSenhaApp(e.target.value)}
             className="w-full min-h-12 bg-white/5 border border-white/15 rounded-xl px-4 text-base text-white outline-none focus:border-sky-400" />
           {erroLogin && <p className="text-sm text-red-300">{erroLogin}</p>}
-          <button type="submit" disabled={entrandoSenha || !loginApp.trim() || !senhaApp.trim()} className="w-full min-h-12 rounded-xl bg-sky-400 text-[#0B1120] font-black uppercase text-sm disabled:opacity-40 inline-flex items-center justify-center gap-2">
+          <button type="submit" disabled={entrandoSenha || !loginApp.trim() || !senhaApp.trim()} style={marca ? { background: marca.cor, color: '#fff' } : undefined} className="w-full min-h-12 rounded-xl bg-sky-400 text-[#0B1120] font-black uppercase text-sm disabled:opacity-40 inline-flex items-center justify-center gap-2">
             {entrandoSenha && <Loader2 size={16} className="animate-spin" />} Entrar
           </button>
           <p className="text-xs text-slate-500 text-center">Esqueceu a senha? Peça uma nova para a sua central de rastreamento.</p>

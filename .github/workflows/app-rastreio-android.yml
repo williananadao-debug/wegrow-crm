@@ -33,6 +33,8 @@ jobs:
         env:
           GSJ: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: if [ -n "$GSJ" ]; then printf '%s' "$GSJ" > android/app/google-services.json; fi
+      - name: Ícone e tela de abertura (assets/icon.png e assets/splash.png)
+        run: npx @capacitor/assets generate --android --iconBackgroundColor '#0B1120' --iconBackgroundColorDark '#0B1120' --splashBackgroundColor '#0B1120' --splashBackgroundColorDark '#0B1120'
       - run: npx cap sync android
       - name: Gerar APK
         working-directory: apps/rastreio-nativo/android

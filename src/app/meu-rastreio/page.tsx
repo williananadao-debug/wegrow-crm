@@ -205,6 +205,7 @@ export default function MeuRastreioPage() {
             {entrandoSenha && <Loader2 size={16} className="animate-spin" />} Entrar
           </button>
           <p className="text-xs text-slate-500 text-center">Esqueceu a senha? Peça uma nova para a sua central de rastreamento.</p>
+          <p className="text-center pt-1"><a href="/meu-rastreio/privacidade" className="text-xs text-slate-500 underline">Política de privacidade</a></p>
         </form>
         <div className="w-full max-w-xs mt-6 space-y-2">
           <p className="text-[11px] font-black uppercase tracking-widest text-slate-500">Recebeu um link de acesso? Cole aqui</p>

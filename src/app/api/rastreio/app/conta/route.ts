@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/acessoEmpresa';
 import { COOKIE_APP, obterSessaoApp } from '@/lib/rastreioApp';
 import { linkArquivoContrato } from '@/lib/rastreioContrato';
+import { salvarAssinatura } from '@/lib/rastreioCobranca';
 
 export const dynamic = 'force-dynamic';
 
@@ -37,4 +38,28 @@ export async function GET(req: NextRequest) {
     cobrancas: (cobrancas || []).map(c => ({ ...c, tipo: c.asaas_assinatura_id ? 'Mensalidade' : (c.descricao || 'Cobrança') })),
     contrato,
   });
+}
+
+// POST { acao: 'cartao' }  → mensalidade passa a ser cobrada sozinha no cartão de crédito. O cliente
+//                            digita o cartão uma vez, na página segura do Asaas (fatura em aberto);
+//                            dali em diante o Asaas cobra todo mês no mesmo cartão.
+//      { acao: 'escolher' } → volta para "o cliente escolhe" (Pix, boleto ou cartão a cada mês).
+export async function POST(req: NextRequest) {
+  const db = supabaseAdmin();
+  const s = await obterSessaoApp(db, req.cookies.get(COOKIE_APP)?.value);
+  if (!s) return NextResponse.json({ error: 'sem_sessao' }, { status: 401 });
+  if (s.nome) return NextResponse.json({ error: 'Só o titular da conta muda a forma de pagamento.' }, { status: 403 });
+  const { acao } = await req.json().catch(() => ({}));
+  if (acao !== 'cartao' && acao !== 'escolher') return NextResponse.json({ error: 'Ação inválida.' }, { status: 400 });
+  const { data: cli } = await db.from('rastreio_clientes').select('assinatura_status').eq('id', s.clienteId).maybeSingle();
+  if (cli?.assinatura_status !== 'ativa') return NextResponse.json({ error: 'Sua mensalidade ainda não foi ativada. Fale com a sua central de rastreamento.' }, { status: 409 });
+  try {
+    await salvarAssinatura(db, s.empresaId, s.clienteId, { forma: acao === 'cartao' ? 'CREDIT_CARD' : 'UNDEFINED' });
+  } catch (err) {
+    return NextResponse.json({ error: (err as Error).message.replace(/^Asaas[^:]*:\s*/, '') }, { status: 422 });
+  }
+  const { data: aberta } = await db.from('rastreio_cobrancas').select('invoice_url, vencimento')
+    .eq('cliente_id', s.clienteId).in('status', ['PENDING', 'OVERDUE']).not('asaas_assinatura_id', 'is', null)
+    .order('vencimento').limit(1).maybeSingle();
+  return NextResponse.json({ ok: true, pagarUrl: aberta?.invoice_url || null });
 }

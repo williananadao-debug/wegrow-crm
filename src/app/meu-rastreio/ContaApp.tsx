@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from 'react';
-import { Loader2, FileText, FileSignature, ExternalLink } from 'lucide-react';
+import { Loader2, FileText, FileSignature, ExternalLink, CreditCard } from 'lucide-react';
 
 type Cobranca = { id: number; tipo: string; valor: number; vencimento: string | null; pago_em: string | null; status: string; forma: string | null; invoice_url: string | null; nf_url: string | null };
 type Conta = {
@@ -18,12 +18,28 @@ const FORMA: Record<string, string> = { BOLETO: 'boleto', PIX: 'Pix', CREDIT_CAR
 export default function ContaApp({ cor }: { cor: string }) {
   const [c, setC] = useState<Conta | null>(null);
   const [erro, setErro] = useState('');
-  useEffect(() => {
-    fetch('/api/rastreio/app/conta', { cache: 'no-store' }).then(async r => {
+  const [trocando, setTrocando] = useState(false);
+  const [aviso, setAviso] = useState<{ ok: boolean; texto: string; pagarUrl?: string | null } | null>(null);
+  const carregar = () => fetch('/api/rastreio/app/conta', { cache: 'no-store' }).then(async r => {
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) setErro(j.error || 'Não deu para carregar.'); else setC(j);
+  }).catch(() => setErro('Sem conexão.'));
+  useEffect(() => { void carregar(); }, []);
+  // Cartão automático: troca a forma no Asaas e mostra o botão para cadastrar o cartão na fatura aberta
+  // (abrir a página sozinho depois do await é bloqueado pelo Safari, então o toque final é do cliente).
+  const trocarForma = async (acao: 'cartao' | 'escolher') => {
+    setTrocando(true); setAviso(null);
+    try {
+      const r = await fetch('/api/rastreio/app/conta', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ acao }) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) setErro(j.error || 'Não deu para carregar.'); else setC(j);
-    }).catch(() => setErro('Sem conexão.'));
-  }, []);
+      if (!r.ok) throw new Error(j.error || 'Não deu para trocar agora.');
+      setAviso(acao === 'cartao'
+        ? { ok: true, texto: j.pagarUrl ? 'Pronto! Agora toque abaixo e cadastre o cartão ao pagar esta fatura. Nos próximos meses a cobrança é automática.' : 'Pronto! Na próxima fatura, cadastre o cartão ao pagar. Depois disso a cobrança é automática.', pagarUrl: j.pagarUrl }
+        : { ok: true, texto: 'Pronto! A cada mês você escolhe pagar com Pix, boleto ou cartão.' });
+      await carregar();
+    } catch (e) { setAviso({ ok: false, texto: (e as Error).message }); }
+    finally { setTrocando(false); }
+  };
 
   if (erro) return <p className="text-center text-sm text-slate-400 py-10">{erro}</p>;
   if (!c) return <Loader2 size={20} className="animate-spin text-slate-500 mx-auto mt-10" />;
@@ -37,6 +53,30 @@ export default function ContaApp({ cor }: { cor: string }) {
           <p className="text-[11px] font-black uppercase tracking-widest text-slate-400">Meu plano</p>
           <p className="text-2xl font-black mt-1">{moeda(c.plano.mensalidade)}<span className="text-sm text-slate-400 font-bold">/mês</span></p>
           <p className="text-sm text-slate-400">Vence todo dia {c.plano.dia} · {FORMA[c.plano.forma] || FORMA.UNDEFINED}{c.plano.forma === 'CREDIT_CARD' && c.plano.automatica ? ' (cobrado automaticamente no cartão)' : ''}</p>
+          {c.plano.automatica && (c.plano.forma === 'CREDIT_CARD' ? (
+            <button onClick={() => trocarForma('escolher')} disabled={trocando || c.plano.mensalidade < 10}
+              className="mt-3 w-full min-h-11 rounded-xl border border-white/15 bg-white/5 text-xs font-black uppercase text-slate-200 inline-flex items-center justify-center gap-2 disabled:opacity-40">
+              {trocando && <Loader2 size={14} className="animate-spin" />} Voltar para Pix ou boleto
+            </button>
+          ) : (
+            <>
+              <button onClick={() => trocarForma('cartao')} disabled={trocando}
+                className="mt-3 w-full min-h-12 rounded-xl font-black uppercase text-sm text-[#0B1120] inline-flex items-center justify-center gap-2 disabled:opacity-50" style={{ background: cor }}>
+                {trocando ? <Loader2 size={15} className="animate-spin" /> : <CreditCard size={16} />} Pagar sempre no cartão (automático)
+              </button>
+              <p className="text-[11px] text-slate-500 mt-1.5">Você cadastra o cartão de crédito uma vez, na página segura do Asaas, e a mensalidade é cobrada sozinha todo mês. Cartão de débito não tem cobrança automática.</p>
+            </>
+          ))}
+          {aviso && (
+            <div className={`mt-3 rounded-xl p-3 text-sm ${aviso.ok ? 'bg-emerald-500/10 text-emerald-200' : 'bg-red-500/10 text-red-200'}`} role="status">
+              {aviso.texto}
+              {aviso.pagarUrl && (
+                <a href={aviso.pagarUrl} target="_blank" rel="noreferrer" className="mt-2 min-h-11 rounded-xl font-black uppercase text-xs text-[#0B1120] flex items-center justify-center gap-2" style={{ background: cor }}>
+                  <CreditCard size={14} /> Cadastrar cartão e pagar <ExternalLink size={13} />
+                </a>
+              )}
+            </div>
+          )}
         </section>
       )}
 

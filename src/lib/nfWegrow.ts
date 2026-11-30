@@ -379,7 +379,9 @@ async function enviarFechamentoMes(db: SupabaseClient, empresaId: string, compet
   if (!notas?.length || notas.every(n => n.email_enviado_em)) return;
   // Espera todas as notas do cliente ficarem prontas (Demais FM = uma por emissora)
   if (notas.some(n => n.status !== 'AUTHORIZED' || !n.pdf_url)) return;
-  const para = notas[0].email_para;
+  // Usa o e-mail que estiver no cadastro (aba Faturamento) na hora de enviar: trocar depois de emitir já vale.
+  const { data: cad } = await db.from('clientes_wegrow').select('email_financeiro, contrato_signer_email').eq('empresa_id', empresaId).maybeSingle();
+  const para = cad?.email_financeiro || cad?.contrato_signer_email || notas[0].email_para;
   if (!para || !process.env.RESEND_API_KEY) return;
 
   const [{ data: billing }, { data: empresa }] = await Promise.all([
@@ -456,7 +458,7 @@ async function enviarFechamentoMes(db: SupabaseClient, empresaId: string, compet
   </td></tr></table>
 </body></html>`,
     });
-    await db.from('wegrow_notas_fiscais').update({ email_enviado_em: new Date().toISOString() }).in('id', notas.map(n => n.id));
+    await db.from('wegrow_notas_fiscais').update({ email_enviado_em: new Date().toISOString(), email_para: para }).in('id', notas.map(n => n.id));
     console.log(`[nfWegrow] fechamento enviado empresa=${empresaId} competencia=${competencia} notas=${notas.length}`);
   } catch (err) {
     console.error('[nfWegrow] falha ao enviar fechamento', err);

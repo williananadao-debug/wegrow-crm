@@ -1,6 +1,6 @@
 {
-  "appId": "br.app.wegrow.steil",
-  "appName": "STEIL Rastreamento",
+  "appId": "br.app.wegrow.rastreio",
+  "appName": "WeGrow Rastreio",
   "webDir": "www",
   "server": {
     "url": "https://www.wegrow.app.br/meu-rastreio",
@@ -11,6 +11,6 @@
   "ios": { "contentInset": "always" },
   "plugins": {
     "PushNotifications": { "presentationOptions": ["badge", "sound", "alert"] },
-    "SplashScreen": { "launchShowDuration": 1200, "backgroundColor": "#2E6CF2", "showSpinner": false }
+    "SplashScreen": { "launchShowDuration": 1200, "backgroundColor": "#0B1120", "showSpinner": false }
   }
 }

@@ -1,5 +1,9 @@
-# App do cliente do Rastreio (Android) — gera o APK de teste na nuvem, sem Android Studio.
-# Baixar: GitHub → Actions → "App Rastreio Android" → última execução → Artifacts → wegrow-rastreio-apk.
+# App do cliente do Rastreio (Android) — gera um APK por marca, na nuvem, sem Android Studio.
+#   wegrow → "WeGrow Rastreio" (app genérico, conta da WeGrow; a marca do instalador aparece após o login)
+#   steil  → "STEIL Rastreamento" (app com a marca, para publicar na conta da própria STEIL)
+# Baixar: GitHub → Actions → "App Rastreio Android" → última execução → Artifacts → apk-<marca>.
+# Marca nova: criar apps/rastreio-nativo/marcas/<nome>/ (icon.png 1024, splash.png 2732, marca.json) e
+# acrescentar o nome na lista "marca" abaixo.
 # Notificação no celular só entra quando existir o secret GOOGLE_SERVICES_JSON (Firebase);
 # sem ele o plugin de push sai do build, senão o app fecha ao pedir permissão.
 name: App Rastreio Android
@@ -11,6 +15,10 @@ on:
 jobs:
   apk:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        marca: [wegrow, steil]
     defaults:
       run:
         working-directory: apps/rastreio-nativo
@@ -23,6 +31,16 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+      - name: Aplicar a marca (nome, pacote, ícone, tela de abertura)
+        run: |
+          M=marcas/${{ matrix.marca }}
+          node -e "
+            const fs=require('fs');const m=JSON.parse(fs.readFileSync('$M/marca.json','utf8'));
+            const c=JSON.parse(fs.readFileSync('capacitor.config.json','utf8'));
+            c.appId=m.appId;c.appName=m.appName;c.plugins.SplashScreen.backgroundColor=m.cor;
+            fs.writeFileSync('capacitor.config.json',JSON.stringify(c,null,2));
+            fs.writeFileSync('cor.txt',m.cor);console.log(m.appName,m.appId);"
+          mkdir -p assets && cp $M/icon.png $M/splash.png assets/
       - run: npm install
       - name: Sem Firebase, tira o plugin de notificação
         env:
@@ -33,13 +51,15 @@ jobs:
         env:
           GSJ: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: if [ -n "$GSJ" ]; then printf '%s' "$GSJ" > android/app/google-services.json; fi
-      - name: Ícone e tela de abertura (assets/icon.png e assets/splash.png)
-        run: npx @capacitor/assets generate --android --iconBackgroundColor '#2E6CF2' --iconBackgroundColorDark '#2E6CF2' --splashBackgroundColor '#2E6CF2' --splashBackgroundColorDark '#2E6CF2'
+      - name: Ícone e tela de abertura
+        run: |
+          COR=$(cat cor.txt)
+          npx @capacitor/assets generate --android --iconBackgroundColor "$COR" --iconBackgroundColorDark "$COR" --splashBackgroundColor "$COR" --splashBackgroundColorDark "$COR"
       - run: npx cap sync android
       - name: Gerar APK
         working-directory: apps/rastreio-nativo/android
         run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with:
-          name: wegrow-rastreio-apk
+          name: apk-${{ matrix.marca }}
           path: apps/rastreio-nativo/android/app/build/outputs/apk/debug/app-debug.apk

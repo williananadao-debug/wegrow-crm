@@ -1,25 +1,28 @@
-# STEIL Rastreamento — textos e respostas para as lojas
+# Apps do Rastreio — textos e respostas para as lojas
 
-Tudo pronto para colar no Google Play Console e no App Store Connect quando as contas forem aprovadas (D-U-N-S 580876091, nome em correção na D&B).
+São **dois apps, mesmo código** (`apps/rastreio-nativo`, marcas em `marcas/<nome>/`). Decisão de 30/11/2026:
 
-**Decisão do Willian (30/11/2026):** publicar pela conta da **WeGrow**, com **nome e logo da STEIL**. Para isso:
-- Ter uma **autorização por escrito da STEIL** (uso da marca e publicação pela WeGrow) e anexar na ficha da Apple (App Review Information → Attachment) e guardar para o Google.
-- Risco: a Apple pode recusar pela regra 4.2.6 (apps de modelo publicados por quem não é dono da marca). Se recusar, a saída é publicar na conta da própria STEIL (D-U-N-S e conta próprios) — o código é o mesmo.
+| App | Conta que publica | Quando |
+|---|---|---|
+| **WeGrow Rastreio** (genérico; a marca do instalador aparece depois do login) | **WeGrow** (D-U-N-S 580876091, nome em correção na D&B) | Assim que a correção do D-U-N-S sair |
+| **STEIL Rastreamento** (nome e logo da STEIL) | **Conta da própria STEIL** (D-U-N-S e contas da STEIL; WeGrow convidada como administradora) | Quando as contas da STEIL forem aprovadas |
+
+Publicar o app com a marca na conta do dono da marca é o que a Apple exige (regra 4.2.6) e é como as plataformas de rastreamento fazem.
 
 ## Dados básicos
 
-| Campo | Valor |
-|---|---|
-| Nome do app | **STEIL Rastreamento** (Apple: até 30 caracteres) |
-| Pacote / Bundle ID | `br.app.wegrow.steil` |
-| Categoria | Play: **Mapas e navegação** · Apple: **Navegação** (secundária: Utilidades) |
-| Classificação | Livre / 4+ |
-| Preço | Gratuito (o serviço é cobrado pela central de rastreamento) |
-| Política de privacidade | https://www.wegrow.app.br/meu-rastreio/privacidade |
-| Desenvolvedor (aparece na loja) | WeGrow (WILLIAN DA SILVA ANADAO TECNOLOGIA DA INFORMACAO LTDA) |
-| Site / suporte | https://www.wegrow.app.br · contato@wegrow.app.br |
-| Ícone | `loja/icone-512-e-1024.png` (1024×1024; a Play pede 512×512, ela reduz sozinha) |
-| Imagem de destaque (Play) | `loja/destaque-play-1024x500.png` |
+| Campo | WeGrow Rastreio | STEIL Rastreamento |
+|---|---|---|
+| Nome do app (até 30) | WeGrow Rastreio | STEIL Rastreamento |
+| Pacote / Bundle ID | `br.app.wegrow.rastreio` | `br.com.steil.rastreamento` |
+| Desenvolvedor na loja | WeGrow (WILLIAN DA SILVA ANADAO TECNOLOGIA DA INFORMACAO LTDA) | STEIL |
+| Ícone (1024×1024) | `marcas/wegrow/icon.png` | `marcas/steil/icon.png` |
+| Imagem de destaque Play (1024×500) | `marcas/wegrow/destaque-play-1024x500.png` | `marcas/steil/destaque-play-1024x500.png` |
+| Categoria | Play: Mapas e navegação · Apple: Navegação (secundária: Utilidades) | igual |
+| Classificação | Livre / 4+ | igual |
+| Preço | Gratuito | Gratuito |
+| Política de privacidade | https://www.wegrow.app.br/meu-rastreio/privacidade | a mesma |
+| Suporte | https://www.wegrow.app.br · contato@wegrow.app.br | telefone/e-mail da STEIL |
 
 ## Subtítulo (Apple, até 30 caracteres)
 
@@ -31,7 +34,7 @@ Veja seu veículo ao vivo, receba alertas e bloqueie pelo celular.
 
 ## Descrição completa (Play e Apple)
 
-O STEIL Rastreamento é o app dos clientes da STEIL Rastreamento Veicular. Acompanhe seu carro, moto ou frota em tempo real, de qualquer lugar.
+O WeGrow Rastreio é o app para quem tem o veículo rastreado por uma central parceira WeGrow (no app STEIL: "O STEIL Rastreamento é o app dos clientes da STEIL"). Acompanhe seu carro, moto ou frota em tempo real, de qualquer lugar.
 
 **Localização ao vivo**
 Veja no mapa onde o veículo está agora, se está andando ou parado, a velocidade, a ignição e o sinal do rastreador. Toque no veículo para ver a rua no Street View ou traçar a rota até ele.
@@ -54,11 +57,11 @@ Lembretes de troca de óleo, revisão, pneus, licenciamento e seguro por quilome
 **Sua conta**
 Veja e pague as mensalidades com Pix, boleto ou cartão, acesse notas fiscais e o contrato.
 
-Para usar, é preciso ter o serviço de rastreamento contratado com a STEIL. O login (CPF ou CNPJ e senha) é enviado pela STEIL.
+Para usar, é preciso ter o serviço contratado com uma central de rastreamento parceira (no app STEIL: "com a STEIL"). O login (CPF ou CNPJ e senha) é enviado pela sua central.
 
 ## Palavras-chave (Apple, até 100 caracteres)
 
-steil,rastreador,rastreamento,veicular,gps,carro,moto,frota,bloqueio,furto
+rastreador,rastreamento,veicular,gps,carro,moto,frota,bloqueio,furto,localização (no app STEIL, troque "localização" por "steil")
 
 ## Novidades desta versão
 
@@ -69,7 +72,7 @@ Primeira versão: mapa ao vivo, trajetos, cercas, alertas, bloqueio, manutençã
 Criar um cliente de demonstração na STEIL com um veículo que esteja comunicando, gerar login e senha em Clientes → Acesso ao app e informar na ficha:
 - Login: CPF/CNPJ do cliente demo
 - Senha: a gerada
-- Observação para o revisor (em inglês): "This app is for customers of STEIL, a vehicle tracking company; it is developed and published by WeGrow, STEIL's technology provider (authorization attached). Log in with the demo credentials to see a live vehicle, trips, geofences and alerts. The vehicle lock command is disabled for the demo account."
+- Observação para o revisor (em inglês): "This app is for customers of vehicle tracking companies that use the WeGrow platform. Log in with the demo credentials to see a live vehicle, trips, geofences and alerts. The vehicle lock command is disabled for the demo account."
 
 Deixar o **bloqueio desligado** no veículo demo (tem_bloqueio = não), para o revisor não mandar comando real.
 

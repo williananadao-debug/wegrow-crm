@@ -131,6 +131,8 @@ export async function salvarAssinatura(db: SupabaseClient, empresaId: string, cl
   if (!(valor >= 5)) throw new Error('Informe a mensalidade do cliente (mínimo R$ 5,00).');
   if (cli.status === 'cancelado') throw new Error('Cliente cancelado.');
   const forma: Forma = FORMAS.includes(p.forma as Forma) ? (p.forma as Forma) : ((cli.forma_pagamento as Forma) || 'UNDEFINED');
+  // O Asaas recusa Pix, boleto e "cliente escolhe" abaixo de R$ 10,00; só cartão aceita a partir de R$ 5,00.
+  if (forma !== 'CREDIT_CARD' && valor < 10) throw new Error('Para Pix, boleto ou "o cliente escolhe", a mensalidade precisa ser de pelo menos R$ 10,00 (regra do Asaas). Abaixo disso, só cartão.');
   const cfg = await carregarConfig(db, empresaId);
   const customer = await garantirClienteAsaas(db, ig, cli);
 

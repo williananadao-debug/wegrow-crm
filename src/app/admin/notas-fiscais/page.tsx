@@ -113,6 +113,17 @@ export default function NotasFiscaisPage() {
     carregar();
   };
 
+  const [refazendo, setRefazendo] = useState(false);
+  const refazerFechamento = async () => {
+    const comp = notas.find(n => n.status === 'ERROR' && n.origem === 'fim_mes')?.competencia;
+    setRefazendo(true);
+    const { ok, json } = await post({ acao: 'fechamento', competencia: comp });
+    setRefazendo(false);
+    if (!ok) alert(json.erro || 'Erro ao emitir.');
+    else if (json.erros?.length) alert(`Emitidas: ${json.emitidas}. Com erro: ${json.erros.join(' | ')}`);
+    carregar();
+  };
+
   const abrirEmitir = async () => {
     setErroEmitir(null); setEmitirAberto(true);
     if (clientes.length) return;
@@ -328,7 +339,14 @@ export default function NotasFiscaisPage() {
             <div className="bg-[#0F172A]/60 border border-white/[0.06] rounded-2xl overflow-hidden">
               <div className="px-5 py-4 border-b border-white/[0.06] flex items-center justify-between">
                 <h2 className="text-base font-semibold">Notas emitidas</h2>
-                <span className="text-xs text-slate-500">{notas.length} no histórico</span>
+                <div className="flex items-center gap-3">
+                  {config?.emitir_em === 'fim_mes' && notas.some(n => n.status === 'ERROR' && n.origem === 'fim_mes') && (
+                    <button onClick={refazerFechamento} disabled={refazendo} className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25 disabled:opacity-50">
+                      {refazendo ? 'Emitindo…' : 'Emitir de novo as que deram erro'}
+                    </button>
+                  )}
+                  <span className="text-xs text-slate-500">{notas.length} no histórico</span>
+                </div>
               </div>
               {notas.length === 0 ? (
                 <div className="text-center py-14">

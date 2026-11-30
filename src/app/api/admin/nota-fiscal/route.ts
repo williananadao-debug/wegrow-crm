@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/acessoEmpresa';
-import { asaasWegrow, ambienteAsaasWegrow, carregarConfigNf, emitirNfWegrow, sincronizarNfWegrow, sincronizarPendentesNfWegrow } from '@/lib/nfWegrow';
+import { asaasWegrow, ambienteAsaasWegrow, carregarConfigNf, competenciaSeguinte, emitirFechamentoMes, emitirNfWegrow, sincronizarNfWegrow, sincronizarPendentesNfWegrow } from '@/lib/nfWegrow';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -75,6 +75,13 @@ export async function POST(request: Request) {
     } catch (err: any) {
       return NextResponse.json({ erro: 'Asaas: ' + err.message }, { status: 502 });
     }
+  }
+
+  // Refaz o fechamento do mês (modo "último dia"): emite de novo as notas que deram erro, com e-mail único de notas + Pix.
+  if (body.acao === 'fechamento') {
+    const comp = /^\d{4}-\d{2}$/.test(String(body.competencia || '')) ? String(body.competencia) : competenciaSeguinte();
+    const r = await emitirFechamentoMes(db, comp);
+    return NextResponse.json({ ok: true, ...r });
   }
 
   if (body.acao === 'emitir') {

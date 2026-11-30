@@ -62,6 +62,16 @@ export function preencherDescricao(modelo: string, competencia: string, empresa:
   return modelo.replaceAll('{competencia}', competenciaLegivel(competencia)).replaceAll('{empresa}', empresa);
 }
 
+// Cópia oculta dos e-mails de nota para o dono da WeGrow: NF_EMAIL_COPIA ou o e-mail da conta Asaas da WeGrow.
+let emailCopiaCache: string | null | undefined;
+async function emailCopiaNf(): Promise<string | null> {
+  if (process.env.NF_EMAIL_COPIA) return process.env.NF_EMAIL_COPIA;
+  if (emailCopiaCache !== undefined) return emailCopiaCache ?? null;
+  try { emailCopiaCache = (await asaasWegrow('GET', '/myAccount'))?.email || null; } catch { emailCopiaCache = null; }
+  return emailCopiaCache ?? null;
+}
+const comCopia = async (para: string) => { const c = await emailCopiaNf(); return c && c.toLowerCase() !== String(para).toLowerCase() ? { bcc: [c] } : {}; };
+
 const STATUS_PAGOS_PIX = ['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH'];
 const STATUS_FINAIS_RUINS = ['CANCELED', 'ERROR', 'CANCELLATION_DENIED'];
 
@@ -266,6 +276,7 @@ async function enviarEmailSePreciso(db: SupabaseClient, nota: any, config: Confi
     await resend.emails.send({
       from: process.env.RESEND_FROM_EMAIL || 'WeGrow <onboarding@resend.dev>',
       to: [nota.email_para],
+      ...(await comCopia(nota.email_para)),
       subject: `Nota fiscal WeGrow — ${comp}${nota.numero ? ` · NFS-e nº ${nota.numero}` : ''}`,
       html: `
 <!DOCTYPE html>
@@ -421,6 +432,7 @@ async function enviarFechamentoMes(db: SupabaseClient, empresaId: string, compet
     await resend.emails.send({
       from: process.env.RESEND_FROM_EMAIL || 'WeGrow <onboarding@resend.dev>',
       to: [para],
+      ...(await comCopia(para)),
       subject: `WeGrow — nota fiscal e Pix da mensalidade ${comp}`,
       html: `<!DOCTYPE html><html lang="pt-br"><head><meta charset="UTF-8"></head>
 <body style="margin:0;padding:0;background:#0b1120;font-family:Arial,sans-serif">

@@ -227,6 +227,18 @@ export async function processarWebhookTraccar(db: SupabaseClient, corpoBruto: un
   const ev = corpo.event;
   // Com ignição virtual, os eventos de ignição do aparelho não valem (sem fio, ele erra)
   if (ev?.type && v.ignicao_virtual && (ev.type === 'ignitionOn' || ev.type === 'ignitionOff')) return `${v.placa}: ${feito.join(', ') || 'comunicação'}`;
+  // Ignição do aparelho (GT06 manda irregular): "desligada" com o veículo andando é falso; e não
+  // repete o mesmo aviso (ligada → ligada). Evita alerta de ignição com o carro em movimento.
+  if (ev?.type === 'ignitionOn' || ev?.type === 'ignitionOff') {
+    const kmhEv = Math.round((Number(pos?.speed) || 0) * NOS_PARA_KMH);
+    if (ev.type === 'ignitionOff' && (kmhEv >= 5 || Number(v.ultima_velocidade || 0) >= 5)) {
+      return `${v.placa}: ${[...feito, 'ignição desligada ignorada (andando)'].join(', ')}`;
+    }
+    const { data: ultIgn } = await db.from('rastreio_eventos').select('tipo').eq('veiculo_id', v.id)
+      .in('tipo', ['ignicao_ligada', 'ignicao_desligada']).order('ocorrido_em', { ascending: false }).limit(1).maybeSingle();
+    const tipoNovo = ev.type === 'ignitionOn' ? 'ignicao_ligada' : 'ignicao_desligada';
+    if (ultIgn?.tipo === tipoNovo) return `${v.placa}: ${[...feito, 'ignição repetida ignorada'].join(', ')}`;
+  }
   if (ev?.type && TEXTO_EVENTO[ev.type]) {
     const r = TEXTO_EVENTO[ev.type](v.placa, ev.attributes || {});
     if (r) {

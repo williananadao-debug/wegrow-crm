@@ -7,6 +7,8 @@ import { verificarSemComunicacao } from '@/lib/rastreioCentral';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
 
+const DIAS_HISTORICO = 90;
+
 // Diário (madrugada): resumo por dia de cada veículo, hodômetro, aviso de manutenção e
 // relatório por e-mail dos clientes (segunda = semanal, dia 1 = mensal).
 export async function GET(request: Request) {
@@ -18,5 +20,9 @@ export async function GET(request: Request) {
   const semComunicacao = await verificarSemComunicacao(db).catch(() => 0);
   // Depois do resumo (o e-mail usa o resumo de ontem já fechado).
   const e = await rodarRelatoriosEmail(db).catch(err => ({ relatoriosEmail: 0, erro: (err as Error).message }));
-  return NextResponse.json({ ok: true, ...r, ...e, semComunicacao });
+  // Prazo de guarda: trajeto detalhado por 90 dias (contrato, cláusula 4.4). O resumo de cada dia
+  // (rastreio_resumo_diario: km, tempo ligado, paradas, velocidade) fica para sempre.
+  const corte = new Date(Date.now() - DIAS_HISTORICO * 86400_000).toISOString();
+  const { count: apagadas } = await db.from('rastreio_posicoes').delete({ count: 'exact' }).lt('registrado_em', corte);
+  return NextResponse.json({ ok: true, ...r, ...e, semComunicacao, posicoesApagadas: apagadas || 0 });
 }

@@ -64,3 +64,14 @@ Em God Mode, abra a empresa, vá em **Módulos** e ligue **Rastreio veicular**. 
 3. Push no celular para alertas (ignição fora de hora, violação, bateria cortada).
 4. Cercas virtuais desenhadas no mapa (geofences do Traccar).
 5. Publicar na Play Store e na App Store (Capacitor).
+
+## Espaço em disco (prazo de guarda)
+
+- **Banco do WeGrow (Supabase):** o histórico detalhado (`rastreio_posicoes`) é apagado sozinho depois de **90 dias** pelo cron diário `rastreio-diario`. O resumo por dia (`rastreio_resumo_diario`) fica para sempre. Parado no mesmo lugar, o sistema só guarda 1 posição a cada 5 minutos.
+- **Servidor do Traccar (VPS):** o Traccar guarda a própria cópia das posições. Para apagar as antigas, em `/opt/traccar/conf/traccar.xml` adicione e reinicie (`sudo systemctl restart traccar`):
+
+  ```xml
+  <entry key='database.historyDays'>30</entry>
+  ```
+
+  Em algumas versões a chave é `database.positionsHistoryDays`. Confira no `default.xml` da versão instalada. Se depois de 1 ou 2 dias o banco do Traccar não diminuir, use a limpeza por SQL indicada pelo próprio Traccar (https://www.traccar.org/clear-history/).

@@ -163,12 +163,17 @@ export async function processarWebhookTraccar(db: SupabaseClient, corpoBruto: un
       : (typeof attrs.ignition === 'boolean' ? attrs.ignition : null);
 
     // O forward de evento repete a posição que o gerou — só grava quando é forward de posição.
-    if (!corpo.event) {
+    // Guarda inteligente (economia de banco): parado no mesmo lugar e sem mudança de ignição,
+    // grava 1 posição a cada 5 min; andando, grava todas. O mapa ao vivo (rastreio_veiculos) e os
+    // alertas continuam usando todas as posições que chegam.
+    if (!corpo.event && await deveGuardarPosicao(db, v.id, kmh, ignicao, pos.latitude, pos.longitude, quando)) {
       await db.from('rastreio_posicoes').insert({
         empresa_id: v.empresa_id, veiculo_id: v.id, lat: pos.latitude, lng: pos.longitude,
         velocidade: kmh, curso: pos.course ?? null, ignicao, atributos: attrs, registrado_em: quando,
       });
       feito.push('posição');
+    } else if (!corpo.event) {
+      feito.push('posição (parado, não guardada)');
 
       // Alerta de velocidade só na subida (não repete a cada posição acima do limite).
       if (v.limite_velocidade && kmh > v.limite_velocidade && Number(v.ultima_velocidade || 0) <= v.limite_velocidade) {
@@ -365,4 +370,17 @@ export async function executarComando(
     await log('erro', msg);
     return { ok: false, erro: `Falha ao enviar: ${msg}`, status: 502 };
   }
+}
+
+/** Guardar esta posição no histórico? Andando ou ignição mudou: sim. Parado no mesmo lugar: 1 a cada 5 min. */
+const GUARDAR_PARADO_MIN = 5;
+async function deveGuardarPosicao(db: SupabaseClient, veiculoId: string, kmh: number, ignicao: boolean | null, lat: number, lng: number, quando: string) {
+  if (kmh >= 3) return true;
+  const { data: ult } = await db.from('rastreio_posicoes').select('lat, lng, velocidade, ignicao, registrado_em')
+    .eq('veiculo_id', veiculoId).lte('registrado_em', quando).order('registrado_em', { ascending: false }).limit(1).maybeSingle();
+  if (!ult) return true;
+  if (Number(ult.velocidade || 0) >= 3) return true;                       // acabou de parar: guarda o ponto da parada
+  if (ignicao !== null && ult.ignicao !== null && ignicao !== ult.ignicao) return true;
+  if (distanciaMetros(ult.lat, ult.lng, lat, lng) > 30) return true;
+  return Date.parse(quando) - Date.parse(ult.registrado_em) >= GUARDAR_PARADO_MIN * 60_000;
 }

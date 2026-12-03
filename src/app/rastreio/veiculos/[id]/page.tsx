@@ -4,6 +4,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { ArrowLeft, Loader2, Lock, Unlock, Gauge, Power, Battery, MapPin, Cpu, Route, History, AlertTriangle, ExternalLink, Pencil, Play, Pause, Share2, ParkingCircle, Timer, Satellite, Signal, BatteryCharging, LocateFixed, Eye, Milestone, Siren } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { compactarTrajeto } from '@/lib/trajeto';
 import {
   useRastreioAccess, COLUNAS_VEICULO, situacao, SITUACAO_INFO, haQuanto, fmtDataHora, fmtHora, linkMapa, linkStreetView, barrasSinal, apiRastreio,
   type Veiculo, type Evento,
@@ -100,10 +101,22 @@ export default function VeiculoPage({ params }: { params: Promise<{ id: string }
   useEffect(() => {
     setCarregandoTrajeto(true);
     const ini = new Date(`${dia}T00:00:00`), fim = new Date(`${dia}T23:59:59.999`);
-    supabase.from('rastreio_posicoes').select('lat, lng, velocidade, registrado_em')
-      .eq('veiculo_id', id).gte('registrado_em', ini.toISOString()).lte('registrado_em', fim.toISOString())
-      .order('registrado_em').limit(5000)
-      .then(({ data }) => { setTrajeto((data as PontoTrajeto[]) || []); setCarregandoTrajeto(false); setReplayIdx(null); setTocando(false); });
+    // O Supabase devolve no máximo 1.000 linhas por vez: busca em páginas e tira as repetições de parado.
+    let cancelado = false;
+    (async () => {
+      const todos: PontoTrajeto[] = [];
+      for (let de = 0; de < 30000; de += 1000) {
+        const { data } = await supabase.from('rastreio_posicoes').select('lat, lng, velocidade, registrado_em')
+          .eq('veiculo_id', id).gte('registrado_em', ini.toISOString()).lte('registrado_em', fim.toISOString())
+          .order('registrado_em').range(de, de + 999);
+        if (!data?.length) break;
+        todos.push(...(data as PontoTrajeto[]));
+        if (data.length < 1000) break;
+      }
+      if (cancelado) return;
+      setTrajeto(compactarTrajeto(todos)); setCarregandoTrajeto(false); setReplayIdx(null); setTocando(false);
+    })();
+    return () => { cancelado = true; };
   }, [id, dia]);
 
   // Replay: anda pelos pontos do dia; a velocidade escolhida é quantos pontos por passo.

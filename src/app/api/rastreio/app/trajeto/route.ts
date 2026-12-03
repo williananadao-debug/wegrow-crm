@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/acessoEmpresa';
 import { COOKIE_APP, obterSessaoApp, soVeiculosDaSessao } from '@/lib/rastreioApp';
+import { compactarTrajeto, posicoesDoPeriodo } from '@/lib/rastreioResumo';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,8 +18,6 @@ export async function GET(req: NextRequest) {
   }
   const { data: v } = await soVeiculosDaSessao(db.from('rastreio_veiculos').select('id').eq('id', veiculoId), s).maybeSingle();
   if (!v) return NextResponse.json({ error: 'Veículo não encontrado.' }, { status: 404 });
-  const { data } = await db.from('rastreio_posicoes').select('lat, lng, velocidade, ignicao, registrado_em')
-    .eq('veiculo_id', v.id).gte('registrado_em', ini.toISOString()).lte('registrado_em', fim.toISOString())
-    .order('registrado_em').limit(5000);
-  return NextResponse.json({ pontos: data || [] });
+  const pts = await posicoesDoPeriodo(db, v.id, ini.toISOString(), fim.toISOString());
+  return NextResponse.json({ pontos: compactarTrajeto(pts) });
 }

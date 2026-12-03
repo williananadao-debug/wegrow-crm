@@ -14,12 +14,23 @@ export function diaBR(offsetDias = 0) {
 
 type Veic = { id: string; empresa_id: string; placa: string; limite_velocidade: number | null; motorista_id?: string | null };
 
-export async function posicoesDoPeriodo(db: SupabaseClient, veiculoId: string, ini: string, fim: string, limite = 20000) {
-  const { data } = await db.from('rastreio_posicoes').select('lat, lng, velocidade, ignicao, registrado_em')
-    .eq('veiculo_id', veiculoId).gte('registrado_em', ini).lte('registrado_em', fim)
-    .order('registrado_em').limit(limite);
-  return (data || []) as (Ponto & { ignicao: boolean | null })[];
+export { compactarTrajeto } from '@/lib/trajeto';
+
+// O Supabase devolve no máximo 1.000 linhas por consulta (max_rows): busca em páginas até o fim.
+// (Antes vinham só as 1.000 primeiras posições do dia — madrugada parado — e o trajeto parecia vazio.)
+export async function posicoesDoPeriodo(db: SupabaseClient, veiculoId: string, ini: string, fim: string, limite = 30000) {
+  const todos: (Ponto & { ignicao: boolean | null })[] = [];
+  for (let de = 0; de < limite; de += 1000) {
+    const { data, error } = await db.from('rastreio_posicoes').select('lat, lng, velocidade, ignicao, registrado_em')
+      .eq('veiculo_id', veiculoId).gte('registrado_em', ini).lte('registrado_em', fim)
+      .order('registrado_em').range(de, de + 999);
+    if (error || !data?.length) break;
+    todos.push(...(data as (Ponto & { ignicao: boolean | null })[]));
+    if (data.length < 1000) break;
+  }
+  return todos;
 }
+
 
 export async function calcularResumoDia(db: SupabaseClient, v: Veic, dia: string) {
   const pts = await posicoesDoPeriodo(db, v.id, `${dia}T00:00:00${FUSO}`, `${dia}T23:59:59.999${FUSO}`);

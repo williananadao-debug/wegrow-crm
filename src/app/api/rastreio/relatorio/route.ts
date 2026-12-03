@@ -32,7 +32,7 @@ export async function POST(req: NextRequest) {
     if ((Date.parse(fim) - Date.parse(ini)) / 86400_000 > 6) return NextResponse.json({ error: 'Para viagens e paradas, escolha até 7 dias.' }, { status: 400 });
     const { data: v } = await db.from('rastreio_veiculos').select('id, placa').eq('id', veiculoId).eq('empresa_id', u.empresaId).maybeSingle();
     if (!v) return NextResponse.json({ error: 'Veículo não encontrado.' }, { status: 404 });
-    const pts = await posicoesDoPeriodo(db, v.id, `${ini}T00:00:00${FUSO}`, `${fim}T23:59:59.999${FUSO}`, 30000);
+    const pts = await posicoesDoPeriodo(db, v.id, `${ini}T00:00:00${FUSO}`, `${fim}T23:59:59.999${FUSO}`, 80000);
     const an = analisarTrajeto(pts);
     return NextResponse.json({
       placa: v.placa, km: an.km, minutosMovimento: an.minutosMovimento, velMax: an.velMax,

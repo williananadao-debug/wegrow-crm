@@ -4,7 +4,7 @@
 # Baixar: GitHub → Actions → "App Rastreio Android" → última execução → Artifacts → apk-<marca>.
 # Marca nova: criar apps/rastreio-nativo/marcas/<nome>/ (icon.png 1024, splash.png 2732, marca.json) e
 # acrescentar o nome na lista "marca" abaixo.
-# Notificação no celular só entra quando existir o secret GOOGLE_SERVICES_JSON (Firebase);
+# Notificação no celular: apps/rastreio-nativo/google-services.json (Firebase, projeto steil-8b2cf);
 # sem ele o plugin de push sai do build, senão o app fecha ao pedir permissão.
 name: App Rastreio Android
 on:
@@ -45,14 +45,10 @@ jobs:
           mkdir -p assets && cp $M/icon.png $M/splash.png assets/
       - run: npm install
       - name: Sem Firebase, tira o plugin de notificação
-        env:
-          GSJ: ${{ secrets.GOOGLE_SERVICES_JSON }}
-        run: if [ -z "$GSJ" ]; then npm uninstall @capacitor/push-notifications; fi
+        run: if [ ! -f google-services.json ]; then npm uninstall @capacitor/push-notifications; fi
       - run: npx cap add android
-      - name: Firebase (google-services.json)
-        env:
-          GSJ: ${{ secrets.GOOGLE_SERVICES_JSON }}
-        run: if [ -n "$GSJ" ]; then printf '%s' "$GSJ" > android/app/google-services.json; fi
+      - name: Firebase (google-services.json — projeto steil-8b2cf, vale para os dois pacotes)
+        run: if [ -f google-services.json ]; then cp google-services.json android/app/google-services.json; fi
       - name: Ícone e tela de abertura
         run: |
           COR=$(cat cor.txt)

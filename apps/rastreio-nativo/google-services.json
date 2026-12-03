@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "292027515303",
+    "project_id": "steil-8b2cf",
+    "storage_bucket": "steil-8b2cf.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:292027515303:android:c09a9a2df862c710c83682",
+        "android_client_info": {
+          "package_name": "br.app.wegrow.rastreio"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCV2RdMZpxWJGLOJlXvdWVFVGTJvqwYY34"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:292027515303:android:d7188a53e69e39dec83682",
+        "android_client_info": {
+          "package_name": "br.com.steil.rastreamento"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCV2RdMZpxWJGLOJlXvdWVFVGTJvqwYY34"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

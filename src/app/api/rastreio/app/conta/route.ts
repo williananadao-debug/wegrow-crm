@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/acessoEmpresa';
 import { COOKIE_APP, obterSessaoApp } from '@/lib/rastreioApp';
 import { linkArquivoContrato } from '@/lib/rastreioContrato';
-import { salvarAssinatura } from '@/lib/rastreioCobranca';
+import { salvarAssinatura, integracaoAsaas } from '@/lib/rastreioCobranca';
+import { asaas } from '@/lib/asaas';
 
 export const dynamic = 'force-dynamic';
 
@@ -33,7 +34,24 @@ export async function GET(req: NextRequest) {
       data: ct.assinado_em || ct.created_at,
     };
   }
+  // Cartão automático: mostra o final do cartão usado e a próxima cobrança (direto do Asaas).
+  let cartao: { final: string | null; proxima: string | null } | null = null;
+  if (cli?.forma_pagamento === 'CREDIT_CARD' && cli.assinatura_status === 'ativa') {
+    try {
+      const { data: c2 } = await db.from('rastreio_clientes').select('asaas_assinatura_id').eq('id', s.clienteId).maybeSingle();
+      const ig = await integracaoAsaas(db, s.empresaId);
+      if (ig && c2?.asaas_assinatura_id) {
+        const [sub, pags] = await Promise.all([
+          asaas(ig.key, ig.amb, 'GET', `/subscriptions/${c2.asaas_assinatura_id}`),
+          asaas(ig.key, ig.amb, 'GET', `/subscriptions/${c2.asaas_assinatura_id}/payments?limit=20`),
+        ]);
+        const comCartao = (pags?.data || []).find((p: { creditCard?: { creditCardNumber?: string } }) => p.creditCard?.creditCardNumber);
+        cartao = { final: comCartao?.creditCard?.creditCardNumber || sub?.creditCard?.creditCardNumber || null, proxima: sub?.nextDueDate || null };
+      }
+    } catch { /* sem detalhe do cartão */ }
+  }
   return NextResponse.json({
+    cartao,
     plano: cli ? { mensalidade: Number(cli.mensalidade || 0), dia: cli.dia_vencimento || 10, forma: cli.forma_pagamento, automatica: cli.assinatura_status === 'ativa' } : null,
     cobrancas: (cobrancas || []).map(c => ({ ...c, tipo: c.asaas_assinatura_id ? 'Mensalidade' : (c.descricao || 'Cobrança') })),
     contrato,

@@ -34,6 +34,11 @@ async function post(caminho: string, corpo: unknown) {
 export default function MeuRastreioPage() {
   const [dados, setDados] = useState<Dados | null>(null);
   const [semSessao, setSemSessao] = useState(false);
+  // Logo/nome da empresa da última vez (para a tela de carregando)
+  const [marcaSalva, setMarcaSalva] = useState<{ nome?: string; logo?: string | null; cor?: string } | null>(null);
+  useEffect(() => {
+    try { const m = JSON.parse(localStorage.getItem('rastreio_empresa') || 'null'); if (m) void Promise.resolve().then(() => setMarcaSalva(m)); } catch { /* sem storage */ }
+  }, []);
   const [aba, setAba] = useState<Aba>('mapa');
   const [selId, setSelId] = useState<string | null>(null);
   const [dia, setDia] = useState(hojeISO());
@@ -55,7 +60,12 @@ export default function MeuRastreioPage() {
     const r = await fetch('/api/rastreio/app/dados', { cache: 'no-store' }).catch(() => null);
     if (!r) return;
     if (r.status === 401) { setSemSessao(true); return; }
-    if (r.ok) setDados(await r.json());
+    if (r.ok) {
+      const j = await r.json();
+      setDados(j);
+      // Guarda a marca para a próxima abertura já mostrar o logo enquanto carrega
+      try { localStorage.setItem('rastreio_empresa', JSON.stringify({ nome: j.empresa?.nome, logo: j.empresa?.logo, cor: j.empresa?.cor })); } catch { /* sem storage */ }
+    }
   }, []);
 
   useEffect(() => {
@@ -230,7 +240,7 @@ export default function MeuRastreioPage() {
       </main>
     );
   }
-  if (!dados) return <main className="min-h-[100dvh] bg-[#0B1120] flex items-center justify-center"><Loader2 size={28} className="animate-spin text-slate-500" /></main>;
+  if (!dados) return <TelaCarregando marca={marcaSalva} />;
 
   const cor = dados.empresa.cor || '#38BDF8';
   const s = veiculo ? situacao(veiculo) : 'sem_sinal';
@@ -533,5 +543,20 @@ function CampoPin({ rotulo, valor, onChange }: { rotulo: string; valor: string; 
       <input type="password" inputMode="numeric" autoComplete="off" value={valor} onChange={e => onChange(e.target.value.replace(/\D/g, '').slice(0, 6))}
         className="mt-1 w-full min-h-14 bg-white/[0.03] border border-white/10 rounded-2xl px-4 text-2xl tracking-[0.5em] text-white outline-none focus:border-sky-400" />
     </label>
+  );
+}
+
+/** Tela de abertura enquanto carrega: logo da empresa (da última vez) pulsando e "Carregando…". */
+function TelaCarregando({ marca }: { marca: { nome?: string; logo?: string | null; cor?: string } | null }) {
+  const cor = marca?.cor || '#38BDF8';
+  return (
+    <main className="min-h-[100dvh] bg-[#0B1120] text-white flex flex-col items-center justify-center gap-5 p-6" aria-busy="true">
+      {marca?.logo
+        // eslint-disable-next-line @next/next/no-img-element
+        ? <img src={marca.logo} alt={marca.nome || ''} className="w-24 h-24 rounded-3xl object-contain animate-pulse" />
+        : <Navigation size={52} className="animate-pulse" style={{ color: cor }} />}
+      {marca?.nome && <p className="text-lg font-black tracking-wide">{marca.nome}</p>}
+      <div className="flex items-center gap-2 text-sm text-slate-400"><Loader2 size={16} className="animate-spin" style={{ color: cor }} /> Carregando seu veículo…</div>
+    </main>
   );
 }

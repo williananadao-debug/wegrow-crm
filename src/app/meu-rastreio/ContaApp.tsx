@@ -5,6 +5,7 @@ import { Loader2, FileText, FileSignature, ExternalLink, CreditCard } from 'luci
 type Cobranca = { id: number; tipo: string; valor: number; vencimento: string | null; pago_em: string | null; status: string; forma: string | null; invoice_url: string | null; nf_url: string | null };
 type Conta = {
   plano: { mensalidade: number; dia: number; forma: string; automatica: boolean } | null;
+  cartao?: { final: string | null; proxima: string | null } | null;
   cobrancas: Cobranca[];
   contrato: { status: string; assinarUrl: string | null; pdfUrl: string | null; data: string } | null;
 };
@@ -53,6 +54,13 @@ export default function ContaApp({ cor }: { cor: string }) {
           <p className="text-[11px] font-black uppercase tracking-widest text-slate-400">Meu plano</p>
           <p className="text-2xl font-black mt-1">{moeda(c.plano.mensalidade)}<span className="text-sm text-slate-400 font-bold">/mês</span></p>
           <p className="text-sm text-slate-400">Vence todo dia {c.plano.dia} · {FORMA[c.plano.forma] || FORMA.UNDEFINED}{c.plano.forma === 'CREDIT_CARD' && c.plano.automatica ? ' (cobrado automaticamente no cartão)' : ''}</p>
+          {c.plano.automatica && c.plano.forma === 'CREDIT_CARD' && (
+            <div className="mt-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 p-3 text-sm text-emerald-200 flex items-start gap-2">
+              <CreditCard size={16} className="mt-0.5 shrink-0" />
+              <span>{c.cartao?.final ? <>Cobrança automática no cartão final <b>{c.cartao.final}</b>.</> : 'Cobrança automática no cartão de crédito: o cartão é cadastrado ao pagar a primeira fatura.'}
+                {c.cartao?.proxima && <> Próxima cobrança: <b>{dataBR(c.cartao.proxima)}</b>.</>} Você não precisa fazer nada.</span>
+            </div>
+          )}
           {c.plano.automatica && (c.plano.forma === 'CREDIT_CARD' ? (
             <button onClick={() => trocarForma('escolher')} disabled={trocando || c.plano.mensalidade < 10}
               className="mt-3 w-full min-h-11 rounded-xl border border-white/15 bg-white/5 text-xs font-black uppercase text-slate-200 inline-flex items-center justify-center gap-2 disabled:opacity-40">

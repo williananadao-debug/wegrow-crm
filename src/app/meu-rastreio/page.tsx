@@ -46,6 +46,7 @@ export default function MeuRastreioPage() {
   const [carregandoTrajeto, setCarregandoTrajeto] = useState(false);
   const [modal, setModal] = useState<null | 'bloquear' | 'desbloquear' | 'pin' | 'compartilhar' | 'alertas' | 'roubo'>(null);
   const [tipoRoubo, setTipoRoubo] = useState<'roubo' | 'furto'>('roubo');
+  const [linkPolicia, setLinkPolicia] = useState<string | null>(null);
   const [prefs, setPrefs] = useState<{ alertas: Record<string, boolean>; nomes: Record<string, string> } | null>(null);
   const [linkConvite, setLinkConvite] = useState('');
   const [motivo, setMotivo] = useState(0);
@@ -177,7 +178,7 @@ export default function MeuRastreioPage() {
   };
 
   const sair = async () => {
-    if (!confirm('Sair do app neste celular? Para entrar de novo, peça um novo link para a central.')) return;
+    if (!confirm('Sair do app neste celular? Para entrar de novo, use seu CPF/CNPJ e senha.')) return;
     await post('sair', {}).catch(() => null);
     setSemSessao(true);
   };
@@ -227,7 +228,7 @@ export default function MeuRastreioPage() {
           <button type="submit" disabled={entrandoSenha || !loginApp.trim() || !senhaApp.trim()} style={marca ? { background: marca.cor, color: '#fff' } : undefined} className="w-full min-h-12 rounded-xl bg-sky-400 text-[#0B1120] font-black uppercase text-sm disabled:opacity-40 inline-flex items-center justify-center gap-2">
             {entrandoSenha && <Loader2 size={16} className="animate-spin" />} Entrar
           </button>
-          <p className="text-xs text-slate-500 text-center">Esqueceu a senha? Peça uma nova para a sua central de rastreamento.</p>
+          <p className="text-xs text-slate-500 text-center">Esqueceu a senha? Peça uma nova para a sua empresa de rastreamento.</p>
           <p className="text-center pt-1"><a href="/meu-rastreio/privacidade" className="text-xs text-slate-500 underline">Política de privacidade</a></p>
         </form>
         <div className="w-full max-w-xs mt-6 space-y-2">
@@ -269,7 +270,7 @@ export default function MeuRastreioPage() {
       </header>
 
       {dados.cliente.suspenso && (
-        <div className="mx-4 mb-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">Há uma pendência na sua mensalidade.{(dados.cobrancas || []).some(c => c.invoice_url) ? ' Pague abaixo e o acesso volta sozinho.' : ' Fale com a central para regularizar.'}</div>
+        <div className="mx-4 mb-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">Há uma pendência na sua mensalidade.{(dados.cobrancas || []).some(c => c.invoice_url) ? ' Pague abaixo e o acesso volta sozinho.' : ' Fale com a sua empresa de rastreamento para regularizar.'}</div>
       )}
       {(dados.cobrancas || []).filter(c => c.invoice_url).map(c => (
         <a key={c.id} href={c.invoice_url!} target="_blank" rel="noreferrer"
@@ -290,7 +291,7 @@ export default function MeuRastreioPage() {
       )}
 
       {dados.veiculos.length === 0 ? (
-        <p className="px-6 py-16 text-center text-slate-400 text-sm">Nenhum veículo ativo no seu cadastro. Fale com a central.</p>
+        <p className="px-6 py-16 text-center text-slate-400 text-sm">Nenhum veículo ativo no seu cadastro. Fale com a sua empresa de rastreamento.</p>
       ) : (
         <>
           {dados.veiculos.length > 1 && (
@@ -346,7 +347,7 @@ export default function MeuRastreioPage() {
                     ? <button onClick={() => { setModal('desbloquear'); setPin(''); setMsg(null); }} className="min-h-14 rounded-2xl border border-white/15 bg-white/5 font-black uppercase text-sm flex items-center justify-center gap-2"><Unlock size={18} /> Desbloquear</button>
                     : <button onClick={() => { setModal('bloquear'); setPin(''); setMotivo(0); setMsg(null); }} className="min-h-14 rounded-2xl bg-red-600 font-black uppercase text-sm flex items-center justify-center gap-2"><Lock size={18} /> Bloquear</button>)}
                   <button onClick={() => { setModal('compartilhar'); setMsg(null); }} disabled={veiculo.ultima_lat == null} className={`min-h-14 rounded-2xl border border-white/15 bg-white/5 font-black uppercase text-sm flex items-center justify-center gap-2 disabled:opacity-40 ${veiculo.tem_bloqueio && dados.cliente.podeBloquear !== false ? '' : 'col-span-2'}`}><Share2 size={18} /> Compartilhar</button>
-                  <button onClick={() => { setModal('roubo'); setMsg(null); }} className="col-span-2 min-h-12 rounded-2xl border border-red-500/40 bg-red-500/10 text-red-200 font-black uppercase text-xs flex items-center justify-center gap-2"><Siren size={16} /> Fui roubado / furtado</button>
+                  <button onClick={() => { setModal('roubo'); setMsg(null); setLinkPolicia(null); }} className="col-span-2 min-h-12 rounded-2xl border border-red-500/40 bg-red-500/10 text-red-200 font-black uppercase text-xs flex items-center justify-center gap-2"><Siren size={16} /> Fui roubado / furtado</button>
                 </div>
               </>
             )}
@@ -446,29 +447,51 @@ export default function MeuRastreioPage() {
               </>
             ) : modal === 'roubo' ? (
               <>
-                <h2 className="text-xl font-black flex items-center gap-2"><Siren size={20} className="text-red-400" /> Avisar roubo ou furto</h2>
-                <p className="text-sm text-slate-300">A central é avisada na hora, o rastreador passa a mandar a posição a cada 10 segundos e sai um link ao vivo para a polícia. Se estiver em perigo, ligue <b>190</b> primeiro.</p>
-                <div className="grid grid-cols-2 gap-2">
-                  {(['roubo', 'furto'] as const).map(t => (
-                    <button key={t} onClick={() => setTipoRoubo(t)} className="min-h-12 rounded-xl border font-black uppercase text-sm"
-                      style={tipoRoubo === t ? { borderColor: '#EF4444', background: '#EF44441F', color: '#FCA5A5' } : { borderColor: 'rgba(255,255,255,0.1)', color: '#CBD5E1' }}>{t === 'roubo' ? 'Roubo (com abordagem)' : 'Furto (levaram parado)'}</button>
-                  ))}
-                </div>
-                <button disabled={enviando} onClick={async () => {
-                  if (!veiculo) return;
-                  setEnviando(true); setMsg(null);
-                  try {
-                    const r = await post('ocorrencia', { veiculoId: veiculo.id, tipo: tipoRoubo });
-                    setModal(null);
-                    setMsg({ ok: true, texto: r.jaAberta ? 'A central já está acompanhando este veículo.' : 'Central avisada. O veículo está em rastreamento intensivo.' + (veiculo.tem_bloqueio && dados.cliente.podeBloquear !== false ? ' Se for seguro, use o botão Bloquear.' : '') });
-                    if (r.link) {
-                      try { if (navigator.share) await navigator.share({ title: veiculo.placa, text: `Localização ao vivo do veículo ${veiculo.placa}`, url: r.link }); } catch { /* cancelado */ }
-                    }
-                  } catch (e) { setMsg({ ok: false, texto: (e as Error).message }); }
-                  finally { setEnviando(false); }
-                }} className="w-full min-h-14 rounded-2xl bg-red-600 font-black uppercase disabled:opacity-40 flex items-center justify-center gap-2">
-                  {enviando ? <Loader2 size={18} className="animate-spin" /> : <Siren size={18} />} Avisar a central agora
-                </button>
+                <h2 className="text-xl font-black flex items-center gap-2"><Siren size={20} className="text-red-400" /> Fui roubado / furtado</h2>
+                <a href="tel:190" className="w-full min-h-14 rounded-2xl bg-red-600 font-black uppercase flex items-center justify-center gap-2 text-white">📞 1º · Ligue 190 (Polícia)</a>
+                <p className="text-xs text-slate-400 -mt-1">Se estiver em perigo, cuide de você primeiro. Não tente recuperar o veículo sozinho.</p>
+                {!linkPolicia ? (
+                  <>
+                    <p className="text-sm text-slate-300 pt-1"><b>2º · Gere o link para a polícia:</b> quem abrir vê a posição do veículo ao vivo por 72 horas. O rastreador também passa a mandar a posição com mais frequência.</p>
+                    <div className="grid grid-cols-2 gap-2">
+                      {(['roubo', 'furto'] as const).map(t => (
+                        <button key={t} onClick={() => setTipoRoubo(t)} className="min-h-12 rounded-xl border font-black uppercase text-sm"
+                          style={tipoRoubo === t ? { borderColor: '#EF4444', background: '#EF44441F', color: '#FCA5A5' } : { borderColor: 'rgba(255,255,255,0.1)', color: '#CBD5E1' }}>{t === 'roubo' ? 'Roubo (com abordagem)' : 'Furto (levaram parado)'}</button>
+                      ))}
+                    </div>
+                    <button disabled={enviando} onClick={async () => {
+                      if (!veiculo) return;
+                      setEnviando(true); setMsg(null);
+                      try {
+                        const r = await post('ocorrencia', { veiculoId: veiculo.id, tipo: tipoRoubo });
+                        if (r.link) setLinkPolicia(r.link);
+                        else setMsg({ ok: false, texto: 'Não deu para gerar o link agora. Use o botão Compartilhar na tela do mapa.' });
+                      } catch (e) { setMsg({ ok: false, texto: (e as Error).message }); }
+                      finally { setEnviando(false); }
+                    }} className="w-full min-h-14 rounded-2xl border-2 border-red-500 bg-red-500/15 text-red-100 font-black uppercase disabled:opacity-40 flex items-center justify-center gap-2">
+                      {enviando ? <Loader2 size={18} className="animate-spin" /> : <Share2 size={18} />} Gerar link para a polícia
+                    </button>
+                  </>
+                ) : (
+                  <div className="space-y-2 pt-1">
+                    <p className="text-sm text-emerald-300 font-bold">Link ao vivo pronto (vale 72 horas). Mande para a polícia:</p>
+                    <input id="link-policia" readOnly value={linkPolicia} onFocus={e => e.currentTarget.select()}
+                      className="w-full bg-white/5 border border-white/15 rounded-xl px-3 py-3 text-xs font-mono text-slate-200 outline-none" />
+                    <div className="grid grid-cols-3 gap-2">
+                      <a href={`https://wa.me/?text=${encodeURIComponent(`Localização ao vivo do veículo ${veiculo?.placa || ''} (${tipoRoubo === 'roubo' ? 'roubado' : 'furtado'}): ${linkPolicia}`)}`} target="_blank" rel="noreferrer"
+                        className="min-h-12 rounded-xl bg-emerald-500 text-[#0B1120] font-black uppercase text-[11px] flex items-center justify-center">WhatsApp</a>
+                      <button onClick={async () => {
+                        const ok = await navigator.clipboard?.writeText(linkPolicia).then(() => true).catch(() => false);
+                        if (ok) setMsg({ ok: true, texto: 'Link copiado.' }); else (document.getElementById('link-policia') as HTMLInputElement | null)?.select();
+                      }} className="min-h-12 rounded-xl bg-white/10 font-black uppercase text-[11px]">Copiar</button>
+                      <button onClick={async () => { try { await navigator.share?.({ title: veiculo?.placa, text: `Localização ao vivo do veículo ${veiculo?.placa || ''}`, url: linkPolicia }); } catch { /* cancelado */ } }}
+                        className="min-h-12 rounded-xl bg-white/10 font-black uppercase text-[11px]">Compartilhar</button>
+                    </div>
+                    {veiculo?.tem_bloqueio && dados.cliente.podeBloquear !== false && (
+                      <p className="text-xs text-slate-400">3º · Se for seguro (de preferência com a polícia junto), use o botão <b>Bloquear</b> na tela do mapa.</p>
+                    )}
+                  </div>
+                )}
               </>
             ) : modal === 'compartilhar' ? (
               <>

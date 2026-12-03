@@ -29,13 +29,13 @@ export default function PrivacidadeRastreioPage() {
         </header>
 
         <Secao titulo="1. Quem somos">
-          <p>O app <b>WeGrow Rastreio</b> é usado por clientes de empresas de rastreamento veicular (as <b>centrais de rastreamento</b>) para acompanhar os próprios veículos. O app e a plataforma são fornecidos por <b>WILLIAN DA SILVA ANADAO TECNOLOGIA DA INFORMACAO LTDA</b> (“WeGrow”), CNPJ 66.660.599/0001-06.</p>
-          <p>A central de rastreamento que contratou o seu serviço é a <b>controladora</b> dos seus dados (ela decide o que coletar e para quê). A WeGrow é a <b>operadora</b>: guarda e processa os dados em nome da central, conforme a Lei Geral de Proteção de Dados (Lei 13.709/2018).</p>
+          <p>O app <b>WeGrow Rastreio</b> é usado por clientes de empresas de rastreamento veicular (as <b>empresas de rastreamento</b>) para acompanhar os próprios veículos. O app e a plataforma são fornecidos por <b>WILLIAN DA SILVA ANADAO TECNOLOGIA DA INFORMACAO LTDA</b> (“WeGrow”), CNPJ 66.660.599/0001-06.</p>
+          <p>A empresa de rastreamento que contratou o seu serviço é a <b>controladora</b> dos seus dados (ela decide o que coletar e para quê). A WeGrow é a <b>operadora</b>: guarda e processa os dados em nome dessa empresa, conforme a Lei Geral de Proteção de Dados (Lei 13.709/2018).</p>
         </Secao>
 
         <Secao titulo="2. Quais dados usamos">
           <ul className="list-disc pl-5 space-y-1">
-            <li><b>Cadastro:</b> nome, CPF ou CNPJ, telefone e e-mail, informados pela sua central.</li>
+            <li><b>Cadastro:</b> nome, CPF ou CNPJ, telefone e e-mail, informados pela sua empresa de rastreamento.</li>
             <li><b>Dados do veículo:</b> placa, modelo, localização, velocidade, ignição, trajetos, hodômetro e alertas, enviados pelo <b>rastreador instalado no veículo</b>.</li>
             <li><b>Uso do app:</b> data do último acesso, tipo de aparelho (ex.: “Android · Chrome”) e, se você permitir, o identificador para enviar notificações.</li>
             <li><b>Configurações que você cria:</b> cercas virtuais, limite de velocidade, lembretes de manutenção, horário de uso e PIN de bloqueio (guardado de forma cifrada).</li>
@@ -57,7 +57,7 @@ export default function PrivacidadeRastreioPage() {
 
         <Secao titulo="4. Com quem compartilhamos">
           <ul className="list-disc pl-5 space-y-1">
-            <li><b>Sua central de rastreamento</b>, que presta o serviço a você.</li>
+            <li><b>Sua empresa de rastreamento</b>, que presta o serviço a você.</li>
             <li><b>Fornecedores que fazem o serviço funcionar:</b> hospedagem e banco de dados (Vercel, Supabase), servidor do rastreador, envio de e-mail (Resend), notificações (Google Firebase), cobrança (Asaas) e assinatura de contrato (DocuSeal).</li>
             <li><b>Autoridades</b>, quando houver obrigação legal ou pedido seu em caso de ocorrência.</li>
             <li><b>Pessoas que você autorizar</b>, pelo link de localização ao vivo, que expira sozinho.</li>
@@ -69,11 +69,11 @@ export default function PrivacidadeRastreioPage() {
         </Secao>
 
         <Secao titulo="6. Segurança">
-          <p>O acesso ao app é feito por login e senha ou link de uso único. A conexão é criptografada (HTTPS), senhas e PIN são guardados cifrados, e cada cliente só vê os próprios veículos. Você pode desconectar celulares a qualquer momento pedindo à sua central.</p>
+          <p>O acesso ao app é feito por login e senha ou link de uso único. A conexão é criptografada (HTTPS), senhas e PIN são guardados cifrados, e cada cliente só vê os próprios veículos. Você pode desconectar celulares a qualquer momento pedindo à sua empresa de rastreamento.</p>
         </Secao>
 
         <Secao titulo="7. Seus direitos">
-          <p>Você pode pedir para confirmar, acessar, corrigir, levar para outro serviço ou excluir seus dados, e revogar consentimentos (por exemplo, desligar notificações nas configurações do app ou do celular). Faça o pedido à sua central de rastreamento ou à WeGrow pelo e-mail abaixo.</p>
+          <p>Você pode pedir para confirmar, acessar, corrigir, levar para outro serviço ou excluir seus dados, e revogar consentimentos (por exemplo, desligar notificações nas configurações do app ou do celular). Faça o pedido à sua empresa de rastreamento ou à WeGrow pelo e-mail abaixo.</p>
         </Secao>
 
         <Secao titulo="8. Contato">

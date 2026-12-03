@@ -34,7 +34,7 @@ Veja seu veículo ao vivo, receba alertas e bloqueie pelo celular.
 
 ## Descrição completa (Play e Apple)
 
-O WeGrow Rastreio é o app para quem tem o veículo rastreado por uma central parceira WeGrow (no app STEIL: "O STEIL Rastreamento é o app dos clientes da STEIL"). Acompanhe seu carro, moto ou frota em tempo real, de qualquer lugar.
+O WeGrow Rastreio é o app para quem tem o veículo rastreado por uma empresa de rastreamento parceira WeGrow (no app STEIL: "O STEIL Rastreamento é o app dos clientes da STEIL"). Acompanhe seu carro, moto ou frota em tempo real, de qualquer lugar.
 
 **Localização ao vivo**
 Veja no mapa onde o veículo está agora, se está andando ou parado, a velocidade, a ignição e o sinal do rastreador. Toque no veículo para ver a rua no Street View ou traçar a rota até ele.
@@ -49,7 +49,7 @@ Receba avisos de cerca virtual (entrou ou saiu de um local), excesso de velocida
 Bloqueie e desbloqueie o veículo com PIN de segurança, quando o rastreador tiver essa função.
 
 **Em caso de roubo**
-Botão "Fui roubado": avisa a central, aumenta a frequência das posições e gera um link de localização ao vivo para compartilhar com a polícia ou a família.
+Botão "Fui roubado": registra a ocorrência, aumenta a frequência das posições e gera um link de localização ao vivo para compartilhar com a polícia ou a família.
 
 **Manutenção em dia**
 Lembretes de troca de óleo, revisão, pneus, licenciamento e seguro por quilometragem ou data.
@@ -57,7 +57,7 @@ Lembretes de troca de óleo, revisão, pneus, licenciamento e seguro por quilome
 **Sua conta**
 Veja e pague as mensalidades com Pix, boleto ou cartão, acesse notas fiscais e o contrato.
 
-Para usar, é preciso ter o serviço contratado com uma central de rastreamento parceira (no app STEIL: "com a STEIL"). O login (CPF ou CNPJ e senha) é enviado pela sua central.
+Para usar, é preciso ter o serviço contratado com uma empresa de rastreamento parceira (no app STEIL: "com a STEIL"). O login (CPF ou CNPJ e senha) é enviado pela sua empresa de rastreamento.
 
 ## Palavras-chave (Apple, até 100 caracteres)
 
@@ -82,7 +82,7 @@ Deixar o **bloqueio desligado** no veículo demo (tem_bloqueio = não), para o r
 |---|---|
 | Coleta ou compartilha dados? | Sim |
 | Dados criptografados em trânsito? | Sim |
-| O usuário pode pedir exclusão? | Sim (pela central ou contato@wegrow.app.br) |
+| O usuário pode pedir exclusão? | Sim (pela empresa de rastreamento ou contato@wegrow.app.br) |
 | Informações pessoais | Nome, e-mail, telefone, CPF/CNPJ (ID de usuário): coletados, funcionalidade do app e gestão da conta, **não** compartilhados para publicidade |
 | Localização | **Localização aproximada e precisa do veículo**, não do celular: funcionalidade do app. Explique no campo: "localização vem do rastreador instalado no veículo" |
 | Informações financeiras | Histórico de compras (faturas): gestão da conta. Dados de cartão ficam no Asaas |

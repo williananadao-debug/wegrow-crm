@@ -21,8 +21,9 @@ export async function abrirOcorrencia(db: SupabaseClient, p: {
   if (!v) throw new Error('Veículo não encontrado.');
   if (p.clienteId && v.cliente_id !== p.clienteId) throw new Error('Veículo não encontrado.');
   if (v.ocorrencia_aberta_id) {
-    const { data: aberta } = await db.from('rastreio_ocorrencias').select('id').eq('id', v.ocorrencia_aberta_id).eq('status', 'aberta').maybeSingle();
-    if (aberta) return { id: aberta.id as number, jaAberta: true, link: null as string | null };
+    const { data: aberta } = await db.from('rastreio_ocorrencias').select('id, link_compartilhamento').eq('id', v.ocorrencia_aberta_id).eq('status', 'aberta').maybeSingle();
+    // Ocorrência já aberta: devolve o mesmo link ao vivo (o cliente pode precisar mandar de novo à polícia)
+    if (aberta) return { id: aberta.id as number, jaAberta: true, link: (aberta.link_compartilhamento as string | null) || null };
   }
   const tipo = (p.tipo in TIPOS_OCORRENCIA ? p.tipo : 'roubo') as TipoOcorrencia;
   const agora = new Date().toISOString();

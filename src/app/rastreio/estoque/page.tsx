@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Boxes, Loader2, Plus, X, Search, Trash2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import BotaoLerCodigo from '@/components/BotaoLerCodigo';
 import { useRastreioAccess, fmtMoeda } from '../shared';
 
 type Equip = {
@@ -135,11 +136,11 @@ export default function EstoquePage() {
             <div className="grid grid-cols-2 gap-2">
               {(['rastreador', 'chip'] as const).map(t => <button key={t} onClick={() => setForm({ ...form, tipo: t })} className={`py-2 rounded-xl border text-xs font-black uppercase ${form.tipo === t ? 'border-sky-400 text-sky-300 bg-sky-500/10' : 'border-white/10 text-slate-400'}`}>{t === 'chip' ? 'Chip avulso' : 'Rastreador'}</button>)}
             </div>
-            {form.tipo === 'rastreador' && <div className="grid grid-cols-2 gap-2"><input value={form.modelo} onChange={e => setForm({ ...form, modelo: e.target.value })} placeholder="Modelo (ex.: GT06)" className={inp} /><input value={form.imei} onChange={e => setForm({ ...form, imei: e.target.value.replace(/\D/g, '').slice(0, 17) })} placeholder="IMEI" inputMode="numeric" className={inp} /></div>}
+            {form.tipo === 'rastreador' && <div className="grid grid-cols-2 gap-2"><input value={form.modelo} onChange={e => setForm({ ...form, modelo: e.target.value })} placeholder="Modelo (ex.: GT06)" className={inp} /><div className="flex gap-2"><input value={form.imei} onChange={e => setForm({ ...form, imei: e.target.value.replace(/\D/g, '').slice(0, 17) })} placeholder="IMEI" inputMode="numeric" className={inp} /><BotaoLerCodigo tipo="imei" onLer={imei => setForm(f => (f ? { ...f, imei } : f))} /></div></div>}
             <div className="grid grid-cols-2 gap-2">
               <input value={form.chip_numero} onChange={e => setForm({ ...form, chip_numero: e.target.value })} placeholder="Número do chip" className={inp} />
               <input value={form.chip_operadora} onChange={e => setForm({ ...form, chip_operadora: e.target.value })} placeholder="Operadora" className={inp} />
-              <input value={form.iccid} onChange={e => setForm({ ...form, iccid: e.target.value.replace(/\D/g, '').slice(0, 22) })} placeholder="ICCID do chip" inputMode="numeric" className={`${inp} col-span-2`} />
+              <div className="col-span-2 flex gap-2"><input value={form.iccid} onChange={e => setForm({ ...form, iccid: e.target.value.replace(/\D/g, '').slice(0, 22) })} placeholder="ICCID do chip" inputMode="numeric" className={inp} /><BotaoLerCodigo tipo="iccid" onLer={iccid => setForm(f => (f ? { ...f, iccid } : f))} /></div>
               <input value={form.custo_compra} onChange={e => setForm({ ...form, custo_compra: e.target.value })} placeholder="Custo de compra (R$)" inputMode="decimal" className={inp} />
               <input value={form.custo_mensal} onChange={e => setForm({ ...form, custo_mensal: e.target.value })} placeholder="Custo mensal do chip (R$)" inputMode="decimal" className={inp} />
             </div>

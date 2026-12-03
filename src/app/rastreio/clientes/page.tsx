@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Loader2, Plus, Search, Users, Car, Pencil, X, Lock, Phone, Smartphone, Trash2, Copy, Check, MessageCircle, Mail, UserPlus, ShieldOff } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import BotaoLerCodigo from '@/components/BotaoLerCodigo';
 import {
   useRastreioAccess, COLUNAS_VEICULO, situacao, SITUACAO_INFO, fmtMoeda, mascaraPlaca, mascaraDocumento, apiRastreio,
   type ClienteRastreio, type Veiculo,
@@ -647,7 +648,7 @@ Depois de entrar, adicione o app à tela inicial do celular. Guarde esta senha.`
                       <p className="text-[10px] text-slate-500">Ao salvar, o item sai do estoque e fica como instalado nesta placa.</p>
                     </div>
                   )}
-                  <div className="col-span-2"><label className={lbl}>IMEI do rastreador</label><input value={vf.imei} onChange={e => setVf({ ...vf, imei: e.target.value.replace(/\D/g, '').slice(0, 17) })} className={`${inp} font-mono`} inputMode="numeric" placeholder="15 números da etiqueta" /></div>
+                  <div className="col-span-2"><label className={lbl}>IMEI do rastreador</label><div className="flex gap-2"><input value={vf.imei} onChange={e => setVf({ ...vf, imei: e.target.value.replace(/\D/g, '').slice(0, 17) })} className={`${inp} font-mono`} inputMode="numeric" placeholder="15 números da etiqueta" /><BotaoLerCodigo tipo="imei" onLer={imei => setVf(f => ({ ...f, imei }))} /></div></div>
                   <div className="col-span-2"><label className={lbl}>Modelo do rastreador</label><input value={vf.modelo_rastreador} onChange={e => setVf({ ...vf, modelo_rastreador: e.target.value })} className={inp} placeholder="Ex.: GT06, J16, ST310U" /></div>
                   <div className="col-span-2"><label className={lbl}>Número do chip</label><input value={vf.chip_numero} onChange={e => setVf({ ...vf, chip_numero: e.target.value })} className={inp} inputMode="tel" /></div>
                   <div><label className={lbl}>Operadora</label><input value={vf.chip_operadora} onChange={e => setVf({ ...vf, chip_operadora: e.target.value })} className={inp} placeholder="Vivo, Claro…" /></div>

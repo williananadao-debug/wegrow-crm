@@ -35,6 +35,32 @@ export default function MeuRastreioPage() {
   const [dados, setDados] = useState<Dados | null>(null);
   const [semSessao, setSemSessao] = useState(false);
   // Logo/nome da empresa da última vez (para a tela de carregando)
+  // Ícone e nome da marca na tela inicial do celular (iPhone usa apple-touch-icon; Android o manifest)
+  useEffect(() => {
+    let m = '';
+    try { m = (dados?.empresa as { marca?: string | null } | undefined)?.marca || new URLSearchParams(location.search).get('marca') || localStorage.getItem('rastreio_marca') || ''; } catch { /* sem storage */ }
+    m = m.toLowerCase();
+    if (!['steil'].includes(m)) return; // marcas com ícone em public/marcas/<marca>
+    try { localStorage.setItem('rastreio_marca', m); } catch { /* sem storage */ }
+    const pasta = `/marcas/${m}`;
+    const setLink = (rel: string, href: string) => {
+      let el = document.querySelector<HTMLLinkElement>(`link[rel="${rel}"]`);
+      if (!el) { el = document.createElement('link'); el.rel = rel; document.head.appendChild(el); }
+      el.href = href;
+    };
+    const setMeta = (name: string, content: string) => {
+      let el = document.querySelector<HTMLMetaElement>(`meta[name="${name}"]`);
+      if (!el) { el = document.createElement('meta'); el.name = name; document.head.appendChild(el); }
+      el.content = content;
+    };
+    setLink('apple-touch-icon', `${pasta}/apple-touch-icon.png`);
+    setLink('icon', `${pasta}/icon-192.png`);
+    setLink('manifest', `/meu-rastreio/manifest.webmanifest?marca=${m}`);
+    const nome = m === 'steil' ? 'STEIL' : (dados?.empresa?.nome || 'Rastreamento');
+    setMeta('apple-mobile-web-app-title', nome);
+    document.title = `${nome} Rastreamento`;
+  }, [dados]);
+
   const [marcaSalva, setMarcaSalva] = useState<{ nome?: string; logo?: string | null; cor?: string } | null>(null);
   useEffect(() => {
     try { const m = JSON.parse(localStorage.getItem('rastreio_empresa') || 'null'); if (m) void Promise.resolve().then(() => setMarcaSalva(m)); } catch { /* sem storage */ }

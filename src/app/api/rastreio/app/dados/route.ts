@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { marcaDaEmpresa } from '@/lib/rastreioMarcas';
 import { supabaseAdmin } from '@/lib/acessoEmpresa';
 import { COOKIE_APP, obterSessaoApp, opcoesCookie, soVeiculosDaSessao } from '@/lib/rastreioApp';
 
@@ -30,7 +31,7 @@ export async function GET(req: NextRequest) {
     .eq('cliente_id', s.clienteId).in('status', ['PENDING', 'OVERDUE']).lte('vencimento', limite).order('vencimento').limit(3);
 
   const r = NextResponse.json({
-    empresa: { nome: empresa?.nome || 'Rastreamento', logo: empresa?.logo_url || null, cor: empresa?.cor_primaria || '#38BDF8' },
+    empresa: { nome: empresa?.nome || 'Rastreamento', logo: empresa?.logo_url || null, cor: empresa?.cor_primaria || '#38BDF8', marca: marcaDaEmpresa(s.empresaId) },
     cliente: {
       nome: s.nome || cliente?.nome || '', suspenso: cliente?.status === 'suspenso', temPin: Boolean(cliente?.app_pin_hash),
       titular: !s.nome, podeBloquear: s.podeBloquear,

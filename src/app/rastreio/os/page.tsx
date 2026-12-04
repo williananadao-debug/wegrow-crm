@@ -1,14 +1,17 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Wrench, Loader2, Plus, X, CheckSquare, Square, Camera, FileText, MapPin } from 'lucide-react';
+import { Wrench, Loader2, Plus, X, CheckSquare, Square, Camera, FileText, MapPin, PenLine, BadgeCheck } from 'lucide-react';
+import AssinaturaTela, { type AssinaturaColetada } from '@/components/AssinaturaTela';
 import { supabase } from '@/lib/supabase';
 import { useRastreioAccess, fmtDataHora, fmtMoeda } from '../shared';
 
 type Item = { item: string; ok: boolean };
 type Foto = { nome: string; path: string };
+type Assinatura = { nome: string; documento: string | null; em: string; lat: number | null; lng: number | null; precisao_m: number | null; path: string; hash: string; dispositivo: string };
 type OS = {
   id: number; tipo: string; cliente_id: string | null; veiculo_id: string | null; tecnico: string | null; agendada_para: string | null; endereco: string | null;
   status: string; checklist: Item[]; fotos: Foto[]; observacao: string | null; valor: number | null; criado_por: string | null; concluida_em: string | null; created_at: string;
+  assinatura?: Assinatura | null;
 };
 const TIPOS: Record<string, string> = { instalacao: 'Instalação', manutencao: 'Manutenção', retirada: 'Retirada', troca: 'Troca de aparelho', vistoria: 'Vistoria' };
 const STATUS: Record<string, { t: string; c: string }> = {
@@ -89,6 +92,35 @@ export default function OSPage() {
       setForm({ ...form, fotos });
     } catch (e) { setErro((e as Error).message); } finally { setEnviando(false); }
   };
+  // Assinatura do cliente na tela: PNG no bucket + quem/quando/onde + código de conferência (SHA-256
+  // do resumo da OS no momento da assinatura). Ao assinar, a OS fica concluída.
+  const [assinando, setAssinando] = useState(false);
+  const resumoOS = (o: Partial<OS>) => {
+    const cli = clientes.find(c => c.id === o.cliente_id)?.nome || '—';
+    const placa = veics.find(v => v.id === o.veiculo_id)?.placa;
+    return [
+      `OS nº ${o.id} · ${TIPOS[o.tipo || ''] || o.tipo} · ${cli}${placa ? ` · ${placa}` : ''}`,
+      `Técnico: ${o.tecnico || '—'}${o.endereco ? ` · ${o.endereco}` : ''}`,
+      `Feito: ${(o.checklist || []).filter(i => i.ok).map(i => i.item).join('; ') || '—'}`,
+      ...(o.observacao ? [`Obs.: ${o.observacao}`] : []),
+      `${(o.fotos || []).length} foto(s) anexada(s)`,
+    ];
+  };
+  const salvarAssinatura = async (a: AssinaturaColetada) => {
+    if (!form?.id) throw new Error('Salve a OS antes de assinar.');
+    const path = `rastreio-os/${form.id}/assinatura-${Date.now()}.png`;
+    const { error: e1 } = await supabase.storage.from(BUCKET).upload(path, a.png, { contentType: 'image/png' });
+    if (e1) throw e1;
+    const base = JSON.stringify({ os: form.id, resumo: resumoOS(form), fotos: (form.fotos || []).map(f => f.path), nome: a.nome, documento: a.documento, em: a.em, lat: a.lat, lng: a.lng });
+    const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(base)))).map(b => b.toString(16).padStart(2, '0')).join('');
+    const assinatura: Assinatura = { nome: a.nome, documento: a.documento, em: a.em, lat: a.lat, lng: a.lng, precisao_m: a.precisao_m, path, hash, dispositivo: a.dispositivo };
+    const concluida_em = form.concluida_em || a.em;
+    const { error: e2 } = await supabase.from('rastreio_os').update({ assinatura, status: 'concluida', concluida_em }).eq('id', form.id);
+    if (e2) throw e2;
+    setForm({ ...form, assinatura, status: 'concluida', concluida_em });
+    setAssinando(false); carregar();
+  };
+
   const abrirFoto = async (path: string) => {
     const { data } = await supabase.storage.from(BUCKET).createSignedUrl(path, 3600);
     if (data?.signedUrl) window.open(data.signedUrl, '_blank');
@@ -166,11 +198,32 @@ export default function OSPage() {
               </label>
             </div>
             <textarea value={form.observacao || ''} onChange={e => setForm({ ...form, observacao: e.target.value })} rows={2} placeholder="Observações" className={inp} />
+            <div>
+              <p className="text-[11px] font-black uppercase tracking-widest text-slate-400 mb-1">Assinatura do cliente</p>
+              {form.assinatura ? (
+                <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-100 space-y-1">
+                  <p className="font-black flex items-center gap-1.5"><BadgeCheck size={15} /> Assinada por {form.assinatura.nome}{form.assinatura.documento ? ` (CPF ${form.assinatura.documento})` : ''}</p>
+                  <p className="text-xs text-emerald-200/80">{fmtDataHora(form.assinatura.em)}{form.assinatura.lat != null ? ` · local: ${form.assinatura.lat.toFixed(5)}, ${form.assinatura.lng!.toFixed(5)}` : ' · sem localização'} · {form.assinatura.dispositivo}</p>
+                  <p className="text-[10px] text-emerald-200/60 font-mono break-all">Código: {form.assinatura.hash}</p>
+                  <button type="button" onClick={() => abrirFoto(form.assinatura!.path)} className="text-xs text-sky-300 underline">Ver assinatura</button>
+                </div>
+              ) : (
+                <button type="button" onClick={() => form.id ? setAssinando(true) : setErro('Salve a OS antes de coletar a assinatura.')}
+                  className={`inline-flex items-center gap-2 bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 px-3 py-2 rounded-xl text-[11px] font-black uppercase ${!form.id ? 'opacity-50' : ''}`}>
+                  <PenLine size={13} /> {form.id ? 'Coletar assinatura na tela' : 'Salve para coletar a assinatura'}
+                </button>
+              )}
+            </div>
             {form.valor != null && Number(form.valor) > 0 && <p className="text-xs text-slate-400">Valor: {fmtMoeda(Number(String(form.valor).replace(',', '.')))} (cobre em Financeiro → Avulsa)</p>}
             {erro && <p className="text-sm text-red-300">{erro}</p>}
             <button onClick={salvar} className="w-full bg-sky-400 text-[#0B1120] rounded-xl py-3 font-black text-xs uppercase">Salvar</button>
           </div>
         </div>
+      )}
+      {assinando && form?.id && (
+        <AssinaturaTela titulo={`Assinar OS nº ${form.id}`} resumo={resumoOS(form)}
+          declaracao="Confirmo que o serviço acima foi realizado e que recebi o veículo em ordem."
+          onAssinar={salvarAssinatura} onFechar={() => setAssinando(false)} />
       )}
     </div>
   );

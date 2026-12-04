@@ -54,15 +54,24 @@ jobs:
           COR=$(cat cor.txt)
           npx @capacitor/assets generate --android --iconBackgroundColor "$COR" --iconBackgroundColorDark "$COR" --splashBackgroundColor "$COR" --splashBackgroundColorDark "$COR"
       - run: npx cap sync android
-      - name: Gerar APK
+      - name: Versão (cada execução sobe o número, para instalar por cima da anterior)
+        run: sed -i "s/versionCode 1$/versionCode ${{ github.run_number }}/; s/versionName \"1.0\"/versionName \"1.0.${{ github.run_number }}\"/" android/app/build.gradle
+      # Assinado sempre com a mesma chave ("upload"): o celular aceita atualizar por cima.
+      # (O APK de debug saía com chave nova a cada build e dava "App não instalado".)
+      - name: Gerar APK assinado
         working-directory: apps/rastreio-nativo/android
-        run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KP: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          printf '%s' "$KS" | base64 -d > $RUNNER_TEMP/upload.p12
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon             -Pandroid.injected.signing.store.file=$RUNNER_TEMP/upload.p12             -Pandroid.injected.signing.store.password="$KP"             -Pandroid.injected.signing.key.alias=upload             -Pandroid.injected.signing.key.password="$KP"
+          cp app/build/outputs/apk/release/app-release.apk ../${{ matrix.marca }}.apk
       - uses: actions/upload-artifact@v4
         with:
           name: apk-${{ matrix.marca }}
-          path: apps/rastreio-nativo/android/app/build/outputs/apk/debug/app-debug.apk
-      - name: Copiar com o nome da marca
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk ${{ matrix.marca }}.apk
+          path: apps/rastreio-nativo/${{ matrix.marca }}.apk
       # Link aberto, sem login: .../releases/download/app-rastreio/<marca>.apk (sobrescreve a cada build)
       - uses: softprops/action-gh-release@v2
         with:

@@ -38,7 +38,7 @@ export default function MeuRastreioPage() {
   // Ícone e nome da marca na tela inicial do celular (iPhone usa apple-touch-icon; Android o manifest)
   useEffect(() => {
     let m = '';
-    try { m = (dados?.empresa as { marca?: string | null } | undefined)?.marca || new URLSearchParams(location.search).get('marca') || localStorage.getItem('rastreio_marca') || ''; } catch { /* sem storage */ }
+    try { m = (dados?.empresa as { marca?: string | null } | undefined)?.marca || new URLSearchParams(location.search).get('marca') || (location.pathname.split('/')[2] ?? '') || localStorage.getItem('rastreio_marca') || ''; } catch { /* sem storage */ }
     m = m.toLowerCase();
     if (!['steil'].includes(m)) return; // marcas com ícone em public/marcas/<marca>
     try { localStorage.setItem('rastreio_marca', m); } catch { /* sem storage */ }

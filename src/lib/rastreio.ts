@@ -44,15 +44,21 @@ export const POSICAO_RECENTE_MIN = 10;
 
 const NOS_PARA_KMH = 1.852; // o Traccar manda velocidade em nós
 
-// Ignição virtual: acima disso conta como andando (abaixo pode ser deriva do GPS parado)
+// Ignição "virtual" (híbrida): para aparelhos que só mandam a ignição de vez em quando (GT06 com
+// pacote de posição tipo 0x12 sem ACC; a ignição vem só no pacote de status a cada poucos min).
+// 1) andando (>= VIRTUAL_ANDANDO_KMH) = ligada;
+// 2) senão, se o aparelho informou a ignição neste pacote, vale o que ele disse (fio pós-chave);
+// 3) sem informação: mantém o último estado (como as outras plataformas), mas desliga se está
+//    parado há mais de IGNICAO_SEM_INFO_MIN (aparelho pode ter perdido o aviso de desligar).
 export const VIRTUAL_ANDANDO_KMH = 6;
-// Parado por mais que isso = desligado (semáforo e trânsito não desligam)
-export const IGNICAO_VIRTUAL_MIN = 4;
+export const IGNICAO_SEM_INFO_MIN = 30;
 
-export function ignicaoVirtual(kmh: number, quando: string, atual: boolean | null, ultimoMovimento: string | null): boolean {
+export function ignicaoVirtual(kmh: number, quando: string, atual: boolean | null, ultimoMovimento: string | null, aparelho: boolean | null = null): boolean {
   if (kmh >= VIRTUAL_ANDANDO_KMH) return true;
-  if (!atual || !ultimoMovimento) return false;
-  return Date.parse(quando) - Date.parse(ultimoMovimento) < IGNICAO_VIRTUAL_MIN * 60_000;
+  if (aparelho !== null) return aparelho;
+  if (!atual) return false;
+  if (!ultimoMovimento) return true;
+  return Date.parse(quando) - Date.parse(ultimoMovimento) < IGNICAO_SEM_INFO_MIN * 60_000;
 }
 
 export function traccarConfigurado() {
@@ -155,10 +161,10 @@ export async function processarWebhookTraccar(db: SupabaseClient, corpoBruto: un
     const kmh = Math.round((Number(pos.speed) || 0) * NOS_PARA_KMH);
     const quando = pos.fixTime || pos.deviceTime || pos.serverTime || agora;
     const virtual = Boolean(v.ignicao_virtual);
-    // Ignição virtual (carro sem fio de pós-chave): ligada = andando; desliga depois de
-    // IGNICAO_VIRTUAL_MIN parado. Senão, o que o aparelho informar.
+    // Ignição virtual (híbrida): andando = ligada; parado, vale o que o aparelho informar
+    // (ver ignicaoVirtual). Sem virtual: só o que o aparelho informar.
     const ignicao = virtual
-      ? ignicaoVirtual(kmh, quando, v.ignicao, v.ultimo_movimento_em)
+      ? ignicaoVirtual(kmh, quando, v.ignicao, v.ultimo_movimento_em, typeof attrs.ignition === 'boolean' ? attrs.ignition : null)
       : (typeof attrs.ignition === 'boolean' ? attrs.ignition : null);
 
     // O forward de evento repete a posição que o gerou — só grava quando é forward de posição.
@@ -189,7 +195,7 @@ export async function processarWebhookTraccar(db: SupabaseClient, corpoBruto: un
       await db.from('rastreio_veiculos').update({
         ultima_lat: pos.latitude, ultima_lng: pos.longitude, ultima_velocidade: kmh, ultimo_curso: pos.course ?? null,
         ...(ignicao !== null ? { ignicao } : {}),
-        ...(virtual && kmh >= VIRTUAL_ANDANDO_KMH ? { ultimo_movimento_em: quando } : {}),
+        ...(virtual && (kmh >= VIRTUAL_ANDANDO_KMH || attrs.ignition === true) ? { ultimo_movimento_em: quando } : {}),
         ...(attrs.power != null ? { bateria_externa: Number(attrs.power) } : {}),
         ...(typeof attrs.blocked === 'boolean' ? { bloqueado: attrs.blocked } : {}),
         // Sensores (cada tipo de pacote do GT06 traz uma parte: só sobrescreve o que veio).

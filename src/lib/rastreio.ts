@@ -52,6 +52,8 @@ const NOS_PARA_KMH = 1.852; // o Traccar manda velocidade em nós
 //    parado há mais de IGNICAO_SEM_INFO_MIN (aparelho pode ter perdido o aviso de desligar).
 export const VIRTUAL_ANDANDO_KMH = 6;
 export const IGNICAO_SEM_INFO_MIN = 30;
+// Aviso de ignição do aparelho: ignora troca que vem logo depois da anterior (fio oscilando).
+export const IGNICAO_ANTIREPIQUE_S = 120;
 
 export function ignicaoVirtual(kmh: number, quando: string, atual: boolean | null, ultimoMovimento: string | null, aparelho: boolean | null = null): boolean {
   if (kmh >= VIRTUAL_ANDANDO_KMH) return true;
@@ -234,10 +236,16 @@ export async function processarWebhookTraccar(db: SupabaseClient, corpoBruto: un
     if (ev.type === 'ignitionOff' && (kmhEv >= 5 || Number(v.ultima_velocidade || 0) >= 5)) {
       return `${v.placa}: ${[...feito, 'ignição desligada ignorada (andando)'].join(', ')}`;
     }
-    const { data: ultIgn } = await db.from('rastreio_eventos').select('tipo').eq('veiculo_id', v.id)
+    const { data: ultIgn } = await db.from('rastreio_eventos').select('tipo, ocorrido_em').eq('veiculo_id', v.id)
       .in('tipo', ['ignicao_ligada', 'ignicao_desligada']).order('ocorrido_em', { ascending: false }).limit(1).maybeSingle();
     const tipoNovo = ev.type === 'ignitionOn' ? 'ignicao_ligada' : 'ignicao_desligada';
     if (ultIgn?.tipo === tipoNovo) return `${v.placa}: ${[...feito, 'ignição repetida ignorada'].join(', ')}`;
+    // Fio de ignição oscilando (ex.: liga/desliga em 2 s com o carro parado): troca em menos de
+    // IGNICAO_ANTIREPIQUE_S desde o último aviso não vira aviso novo.
+    const quandoEv = Date.parse(ev.eventTime || agora);
+    if (ultIgn?.ocorrido_em && quandoEv - Date.parse(ultIgn.ocorrido_em) < IGNICAO_ANTIREPIQUE_S * 1000) {
+      return `${v.placa}: ${[...feito, 'ignição oscilando ignorada'].join(', ')}`;
+    }
   }
   if (ev?.type && TEXTO_EVENTO[ev.type]) {
     const r = TEXTO_EVENTO[ev.type](v.placa, ev.attributes || {});

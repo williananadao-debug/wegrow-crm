@@ -155,7 +155,6 @@ export async function processarWebhookTraccar(db: SupabaseClient, corpoBruto: un
     const kmh = Math.round((Number(pos.speed) || 0) * NOS_PARA_KMH);
     const quando = pos.fixTime || pos.deviceTime || pos.serverTime || agora;
     const virtual = Boolean(v.ignicao_virtual);
-    const maisNova = !v.ultima_posicao_em || new Date(quando) >= new Date(v.ultima_posicao_em);
     // Ignição virtual (carro sem fio de pós-chave): ligada = andando; desliga depois de
     // IGNICAO_VIRTUAL_MIN parado. Senão, o que o aparelho informar.
     const ignicao = virtual
@@ -211,14 +210,9 @@ export async function processarWebhookTraccar(db: SupabaseClient, corpoBruto: un
           if (seg) feito.push(seg);
         }
       }
-      // Ignição virtual gera os próprios avisos de ligou/desligou (o aparelho não sabe)
-      if (virtual && maisNova && !corpo.event && ignicao !== null && v.ignicao !== null && ignicao !== v.ignicao) {
-        await registrarEvento(db, {
-          empresa_id: v.empresa_id, veiculo_id: v.id, tipo: ignicao ? 'ignicao_ligada' : 'ignicao_desligada',
-          mensagem: `${v.placa}: ignição ${ignicao ? 'ligada' : 'desligada'} (virtual)`, lat: pos.latitude, lng: pos.longitude, ocorrido_em: quando,
-        });
-        feito.push('ignição virtual');
-      }
+      // Ignição virtual NÃO gera aviso de ligou/desligou: é só uma estimativa pelo movimento
+      // (parou 4 min no trânsito = "desligou"), então virava ~30 avisos por dia sem sentido.
+      // O estado (ligada/desligada) continua no mapa e na lógica de reboque.
     }
   } else {
     await db.from('rastreio_veiculos').update({ ultima_comunicacao_em: agora }).eq('id', v.id);

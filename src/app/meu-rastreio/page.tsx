@@ -69,6 +69,8 @@ export default function MeuRastreioPage() {
   const [selId, setSelId] = useState<string | null>(null);
   const [dia, setDia] = useState(hojeISO());
   const [trajeto, setTrajeto] = useState<PontoTrajeto[]>([]);
+  // Ponto escolhido arrastando o dedo no gráfico de velocidade (aparece no mapa)
+  const [pontoGrafico, setPontoGrafico] = useState<number | null>(null);
   const [carregandoTrajeto, setCarregandoTrajeto] = useState(false);
   const [modal, setModal] = useState<null | 'bloquear' | 'desbloquear' | 'pin' | 'compartilhar' | 'alertas' | 'roubo'>(null);
   const [tipoRoubo, setTipoRoubo] = useState<'roubo' | 'furto'>('roubo');
@@ -382,11 +384,15 @@ export default function MeuRastreioPage() {
               <>
                 <div className="flex items-center gap-2">
                   <label className="text-[10px] font-black uppercase tracking-widest text-slate-400">Dia</label>
-                  <input type="date" value={dia} max={hojeISO()} onChange={e => setDia(e.target.value || hojeISO())}
+                  <input type="date" value={dia} max={hojeISO()} onChange={e => { setDia(e.target.value || hojeISO()); setPontoGrafico(null); }}
                     className="min-h-11 bg-white/[0.03] border border-white/10 rounded-xl px-3 text-sm text-white [color-scheme:dark]" />
                 </div>
-                <MapaRastreio veiculos={[veiculo]} selecionadoId={veiculo.id} trajeto={trajeto} paradas={an.paradas} chaveEnquadrar={`${veiculo.id}|${dia}|${trajeto.length > 0}`} altura="h-[42vh] min-h-[260px]" />
-                {trajeto.length > 1 && <GraficoVelocidade pontos={trajeto} limite={veiculo.limite_velocidade} />}
+                <MapaRastreio veiculos={[veiculo]} selecionadoId={veiculo.id} trajeto={trajeto} paradas={an.paradas} chaveEnquadrar={`${veiculo.id}|${dia}|${trajeto.length > 0}`} altura="h-[42vh] min-h-[260px]"
+                  replay={pontoGrafico != null ? trajeto[pontoGrafico] ?? null : null} />
+                {trajeto.length > 1 && <GraficoVelocidade pontos={trajeto} limite={veiculo.limite_velocidade} indice={pontoGrafico} onEscolher={setPontoGrafico} />}
+                {pontoGrafico != null && (
+                  <button onClick={() => setPontoGrafico(null)} className="w-full min-h-10 rounded-xl border border-white/10 text-xs font-bold text-slate-300">Ver o trajeto inteiro</button>
+                )}
                 <section aria-label="Resumo do dia" className="grid grid-cols-2 gap-2">
                   <Caixa titulo="Rodou" valor={carregandoTrajeto ? '…' : `${km.toFixed(1)} km`} />
                   <Caixa titulo="Máxima" valor={carregandoTrajeto ? '…' : `${Math.round(velMax)} km/h`} />

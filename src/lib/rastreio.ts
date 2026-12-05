@@ -147,7 +147,7 @@ export async function processarWebhookTraccar(db: SupabaseClient, corpoBruto: un
   if (!imei) return 'sem device.uniqueId';
 
   const { data: v } = await db.from('rastreio_veiculos')
-    .select('id, empresa_id, placa, limite_velocidade, ultima_velocidade, ultima_posicao_em, traccar_device_id, ignicao, ignicao_virtual, ultimo_movimento_em')
+    .select('id, empresa_id, placa, limite_velocidade, ultima_velocidade, ultima_posicao_em, traccar_device_id, ignicao, ignicao_virtual, ultimo_movimento_em, carregando')
     .eq('imei', imei).eq('status', 'ativo').maybeSingle();
   if (!v) return `imei ${imei} não cadastrado`;
 
@@ -216,6 +216,21 @@ export async function processarWebhookTraccar(db: SupabaseClient, corpoBruto: un
           const seg = await alertasSeguranca(db, v, { kmh, ignicao: ignicao ?? v.ignicao, virtual, quando, lat: pos.latitude, lng: pos.longitude }, ev => registrarEvento(db, ev))
             .catch(() => null);
           if (seg) feito.push(seg);
+        }
+      }
+      // Violação: o rastreador perdeu a energia do veículo (fio cortado/desligado, aparelho
+      // arrancado). Muitos GT06 não mandam o alarme powerCut (ou só com o alarme ligado por SMS),
+      // então detectamos pela troca "carregando: sim → não" que vem no pacote de status.
+      if (attrs.charge === false && v.carregando === true) {
+        const { data: recente } = await db.from('rastreio_eventos').select('id').eq('veiculo_id', v.id).eq('tipo', 'alarme')
+          .gte('ocorrido_em', new Date(Date.now() - 10 * 60_000).toISOString()).ilike('mensagem', '%energia%').limit(1).maybeSingle();
+        if (!recente) {
+          await registrarEvento(db, {
+            empresa_id: v.empresa_id, veiculo_id: v.id, tipo: 'alarme',
+            mensagem: `${v.placa}: ALERTA — rastreador sem energia do veículo (possível violação: fio cortado ou aparelho desligado)`,
+            lat: pos.latitude, lng: pos.longitude, ocorrido_em: quando,
+          });
+          feito.push('alerta sem energia');
         }
       }
       // Ignição virtual NÃO gera aviso de ligou/desligou: é só uma estimativa pelo movimento

@@ -462,8 +462,8 @@ export default function MeuRastreioPage() {
           <div role="dialog" aria-modal="true" className="w-full max-w-lg bg-[#0F172A] border border-white/10 rounded-t-3xl sm:rounded-3xl p-5 space-y-4" style={{ paddingBottom: 'calc(1.25rem + env(safe-area-inset-bottom))' }} onClick={e => e.stopPropagation()}>
             {modal === 'alertas' ? (
               <>
-                <h2 className="text-xl font-black">Notificações no celular</h2>
-                <p className="text-sm text-slate-300">Escolha quais alertas chegam como notificação. Todos continuam aparecendo na aba Alertas.</p>
+                <h2 className="text-xl font-black">Quais alertas receber</h2>
+                <p className="text-sm text-slate-300">Desmarque o que não quiser: deixa de chegar no celular e de aparecer na aba Alertas.</p>
                 {!prefs ? <Loader2 className="animate-spin text-slate-500" /> : (
                   <ul className="divide-y divide-white/10">
                     {Object.entries(prefs.nomes).map(([k, nome]) => (

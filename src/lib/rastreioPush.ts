@@ -10,7 +10,8 @@ type ContaServico = { project_id: string; client_email: string; private_key: str
 // Alertas que o cliente recebe no celular por padrão (pode mudar no app).
 export const ALERTAS_PADRAO: Record<string, boolean> = {
   alarme: true, cerca: true, velocidade: true, comando: true, offline: true, manutencao: true,
-  ignicao_ligada: false, ignicao_desligada: false, horario: true,
+  // Ignição vem ligada; o cliente desliga em Notificações se não quiser (vale para o celular e a lista do app).
+  ignicao_ligada: true, ignicao_desligada: true, horario: true,
 };
 export const NOMES_ALERTA: Record<string, string> = {
   alarme: 'Alarmes (bateria cortada, violação, pânico)', cerca: 'Entrada e saída de cercas', velocidade: 'Excesso de velocidade',

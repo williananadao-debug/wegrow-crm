@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { marcaDaEmpresa } from '@/lib/rastreioMarcas';
 import { supabaseAdmin } from '@/lib/acessoEmpresa';
 import { COOKIE_APP, obterSessaoApp, opcoesCookie, soVeiculosDaSessao } from '@/lib/rastreioApp';
+import { ALERTAS_PADRAO } from '@/lib/rastreioPush';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,13 +17,16 @@ export async function GET(req: NextRequest) {
 
   const [{ data: empresa }, { data: cliente }, { data: veiculos }] = await Promise.all([
     db.from('empresas').select('nome, logo_url, cor_primaria').eq('id', s.empresaId).maybeSingle(),
-    db.from('rastreio_clientes').select('nome, status, app_pin_hash').eq('id', s.clienteId).maybeSingle(),
+    db.from('rastreio_clientes').select('nome, status, app_pin_hash, app_alertas').eq('id', s.clienteId).maybeSingle(),
     soVeiculosDaSessao(db.from('rastreio_veiculos').select(COLS).eq('status', 'ativo'), s).order('placa'),
   ]);
   const ids = (veiculos || []).map(v => v.id);
+  // Tipos que o cliente desligou em Notificações também somem da lista de alertas do app.
+  const prefs = { ...ALERTAS_PADRAO, ...((cliente?.app_alertas as Record<string, boolean> | null) || {}) };
+  const ocultos = ['online', 'resposta_aparelho', ...Object.keys(prefs).filter(k => !prefs[k])];
   const { data: alertas } = ids.length
     ? await db.from('rastreio_eventos').select('id, veiculo_id, tipo, mensagem, lat, lng, ocorrido_em')
-        .in('veiculo_id', ids).not('tipo', 'in', '(online,resposta_aparelho,ignicao_ligada,ignicao_desligada)').order('ocorrido_em', { ascending: false }).limit(30)
+        .in('veiculo_id', ids).not('tipo', 'in', `(${ocultos.join(',')})`).order('ocorrido_em', { ascending: false }).limit(30)
     : { data: [] };
 
   // Mensalidades em aberto (para o botão "Pagar"): vencidas e a que vence nos próximos 10 dias.

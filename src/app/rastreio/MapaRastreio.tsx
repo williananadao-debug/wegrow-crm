@@ -3,9 +3,64 @@ import { useEffect, useState } from 'react';
 import { MapContainer, TileLayer, Marker, Polyline, Polygon, Tooltip, Popup, Circle, CircleMarker, useMap, useMapEvents } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { situacao, SITUACAO_INFO, linkMapa, linkRota, linkStreetView, type Veiculo } from './shared';
+import { situacao, SITUACAO_INFO, haQuanto, linkMapa, linkRota, linkStreetView, type Veiculo } from './shared';
+import { analisarTrajeto, fmtDuracao } from './analise';
+import type { BuscarDia } from './buscarDia';
 
 export type PontoTrajeto = { lat: number; lng: number; velocidade?: number | null; registrado_em?: string };
+const L_ROT: React.CSSProperties = { fontSize: 10, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '.04em', color: '#64748B' };
+const L_VAL: React.CSSProperties = { fontSize: 14, fontWeight: 900, color: '#0F172A' };
+
+/** Janela do pin: situação agora + resumo de hoje (km, paradas, tempo andando/parado, máxima, km total). */
+function ResumoPin({ v, buscarDia }: { v: Veiculo; buscarDia?: BuscarDia }) {
+  const [dia, setDia] = useState<null | 'carregando' | 'erro' | ReturnType<typeof analisarTrajeto> & { minutosParado: number; desde: string | null }>(buscarDia ? 'carregando' : null);
+  useEffect(() => {
+    if (!buscarDia) return;
+    let vivo = true;
+    buscarDia(v.id).then(pts => {
+      if (!vivo) return;
+      const an = analisarTrajeto(pts);
+      const minutosParado = an.paradas.reduce((t, p) => t + p.minutos, 0);
+      setDia({ ...an, minutosParado, desde: pts[0]?.registrado_em ?? null });
+    }).catch(() => vivo && setDia('erro'));
+    return () => { vivo = false; };
+  }, [v.id, buscarDia]);
+
+  const sit = SITUACAO_INFO[situacao(v)];
+  const odo = v.odometro_km != null ? Math.round(Number(v.odometro_km)).toLocaleString('pt-BR') : null;
+  const item = (rot: string, val: string) => (
+    <div style={{ background: '#F1F5F9', borderRadius: 8, padding: '6px 8px' }}><div style={L_ROT}>{rot}</div><div style={L_VAL}>{val}</div></div>
+  );
+  return (
+    <div style={{ margin: '0 0 8px' }}>
+      <p style={{ margin: '0 0 6px', fontSize: 12, color: '#334155' }}>
+        <b style={{ color: sit.cor }}>●</b> {v.bloqueado ? 'BLOQUEADO · ' : ''}{sit.label} · {Math.round(Number(v.ultima_velocidade || 0))} km/h
+        {v.ignicao != null ? ` · ignição ${v.ignicao ? 'ligada' : 'desligada'}` : ''}
+        {v.ultima_posicao_em ? <><br /><span style={{ color: '#64748B' }}>atualizado {haQuanto(v.ultima_posicao_em)}</span></> : null}
+      </p>
+      {v.endereco ? <p style={{ margin: '0 0 6px', fontSize: 12, color: '#334155' }}>{v.endereco}</p> : null}
+      {buscarDia && (
+        <>
+          <div style={{ ...L_ROT, margin: '8px 0 4px' }}>Hoje</div>
+          {dia === 'carregando' ? <p style={{ margin: 0, fontSize: 12, color: '#64748B' }}>Calculando o dia…</p>
+            : dia === 'erro' || dia === null ? <p style={{ margin: 0, fontSize: 12, color: '#64748B' }}>Não deu para carregar o dia.</p>
+            : (
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 4 }}>
+                {item('Rodou hoje', `${dia.km.toFixed(1)} km`)}
+                {item('Paradas', String(dia.paradas.length))}
+                {item('Em movimento', fmtDuracao(dia.minutosMovimento))}
+                {item('Parado', fmtDuracao(dia.minutosParado))}
+                {item('Vel. máxima', `${Math.round(dia.velMax)} km/h`)}
+                {item('Viagens', String(dia.viagens.length))}
+              </div>
+            )}
+        </>
+      )}
+      {odo && <div style={{ marginTop: 4 }}>{item('KM total (hodômetro)', `${odo} km`)}</div>}
+    </div>
+  );
+}
+
 export type CercaMapa = { id: string; nome: string; lat: number; lng: number; raio_m: number; ativo?: boolean; tipo?: string; poligono?: [number, number][] | null };
 
 // Camadas de mapa (como na Anjia: ruas, satélite com nomes, escuro). Escolha fica salva no navegador.
@@ -94,7 +149,7 @@ function trechos(p: PontoTrajeto[], limite: number | null | undefined) {
 
 export default function MapaRastreio({
   veiculos, selecionadoId, onSelecionar, trajeto, altura = 'h-[55vh] min-h-[320px]', chaveEnquadrar,
-  limiteVelocidade, paradas, cercas, replay, onClickMapa, desenho, seguirId,
+  limiteVelocidade, paradas, cercas, replay, onClickMapa, desenho, seguirId, buscarDia,
 }: {
   veiculos: Veiculo[]; selecionadoId?: string | null; onSelecionar?: (id: string) => void;
   trajeto?: PontoTrajeto[]; altura?: string; chaveEnquadrar: string;
@@ -104,6 +159,8 @@ export default function MapaRastreio({
   desenho?: [number, number][];
   /** Veículo a manter centralizado (modo seguir). */
   seguirId?: string | null;
+  /** Se vier, a janela do pin mostra o resumo de hoje (km, paradas, tempos). */
+  buscarDia?: BuscarDia;
 }) {
   // O mapa só roda no navegador (dynamic ssr:false), então dá para ler o localStorage já no início.
   const [camada, setCamada] = useState<Camada>(camadaSalva);
@@ -166,9 +223,10 @@ export default function MapaRastreio({
               {v.bloqueado ? 'BLOQUEADO · ' : ''}{SITUACAO_INFO[situacao(v)].label} · {Math.round(Number(v.ultima_velocidade || 0))} km/h
             </Tooltip>
             {/* Toque no pin: abrir o local no Google Maps, ver a rua (Street View) ou traçar rota até o veículo */}
-            <Popup offset={[0, -10]} minWidth={210}>
+            <Popup offset={[0, -10]} minWidth={240} maxWidth={280}>
               <div style={{ fontFamily: 'system-ui, sans-serif' }}>
-                <p style={{ margin: '0 0 8px', fontWeight: 900, fontSize: 14 }}>{v.placa}{v.descricao ? ` · ${v.descricao}` : ''}</p>
+                <p style={{ margin: '0 0 6px', fontWeight: 900, fontSize: 15 }}>{v.placa}{v.descricao ? ` · ${v.descricao}` : ''}</p>
+                <ResumoPin v={v} buscarDia={buscarDia} />
                 <div style={{ display: 'grid', gap: 6 }}>
                   {([
                     ['Street View (ver a rua)', linkStreetView(v.ultima_lat!, v.ultima_lng!), '#0EA5E9'],

@@ -5,6 +5,7 @@ import { Loader2, Navigation, Bell, BellRing, Route, Lock, Unlock, Share2, LogOu
 import { situacao, SITUACAO_INFO, haQuanto, fmtDataHora, fmtHora, linkMapa, barrasSinal, type Veiculo } from '../rastreio/shared';
 import GraficoVelocidade from '../rastreio/GraficoVelocidade';
 import type { PontoTrajeto } from '../rastreio/MapaRastreio';
+import { buscarDiaApp } from '../rastreio/buscarDia';
 import { analisarTrajeto, fmtDuracao } from '../rastreio/analise';
 import CercasApp from './CercasApp';
 import ContaApp from './ContaApp';
@@ -338,7 +339,7 @@ export default function MeuRastreioPage() {
             {veiculo && aba === 'mapa' && (
               <>
                 {veiculo.ultima_lat != null
-                  ? <MapaRastreio veiculos={[veiculo]} selecionadoId={veiculo.id} chaveEnquadrar={veiculo.id} altura="h-[42vh] min-h-[260px]" />
+                  ? <MapaRastreio veiculos={[veiculo]} selecionadoId={veiculo.id} chaveEnquadrar={veiculo.id} altura="h-[42vh] min-h-[260px]" buscarDia={buscarDiaApp} />
                   : <div className="h-[42vh] min-h-[260px] rounded-2xl border border-white/10 flex items-center justify-center text-slate-400 text-sm px-6 text-center">Aguardando o primeiro sinal do rastreador.</div>}
                 {veiculo.ultima_lat != null && <p className="text-[11px] text-slate-500 text-center -mt-1">Toque no veículo no mapa para ver a rua (Street View) ou traçar a rota até ele.</p>}
                 <section aria-label="Situação" className="grid grid-cols-3 gap-2 bg-[#0F172A] border border-white/10 rounded-2xl p-4">

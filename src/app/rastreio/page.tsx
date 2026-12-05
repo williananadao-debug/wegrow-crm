@@ -4,6 +4,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { Loader2, Navigation, Search, Lock, Bell, Users, Plus, Gauge, Power, ChevronRight, CheckCheck, Wallet, FileBarChart } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { buscarDiaPainel } from './buscarDia';
 import {
   useRastreioAccess, COLUNAS_VEICULO, situacao, SITUACAO_INFO, haQuanto, fmtDataHora,
   type Veiculo, type Evento, type Situacao,
@@ -141,7 +142,7 @@ export default function RastreioFrotaPage() {
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           <div className="lg:col-span-2 space-y-4">
-            <MapaRastreio veiculos={lista} selecionadoId={selecionado} onSelecionar={setSelecionado}
+            <MapaRastreio veiculos={lista} selecionadoId={selecionado} onSelecionar={setSelecionado} buscarDia={buscarDiaPainel}
               chaveEnquadrar={`${filtro}|${grupo}|${selecionado ? '' : lista.length}`} />
 
             {alertas.length > 0 && (

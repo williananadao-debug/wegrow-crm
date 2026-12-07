@@ -82,11 +82,19 @@ export async function POST(request: Request) {
 
     const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://www.wegrow.app.br';
 
-    if (process.env.RESEND_API_KEY) {
+    // O Resend não lança erro quando recusa o envio (devolve { error }): antes o acesso era criado,
+    // a tela dizia "convite enviado" e o e-mail nunca saía. Agora, se falhar, a senha volta para
+    // quem cadastrou repassar (igual ao Resetar Senha).
+    const falhou = (motivo: string) => {
+        console.error('[team/invite] e-mail não enviado:', motivo);
+        return NextResponse.json({ ok: true, aviso: `O e-mail não pôde ser enviado — passe o acesso manualmente: login ${email} · senha ${senhaTemp}`, senhaTemp, email }, { status: 201 });
+    };
+    if (!process.env.RESEND_API_KEY) return falhou('RESEND_API_KEY ausente');
+    try {
         const { Resend } = await import('resend');
         const resend = new Resend(process.env.RESEND_API_KEY);
 
-        await resend.emails.send({
+        const { error: sendError } = await resend.emails.send({
             from: process.env.RESEND_FROM_EMAIL || 'WeGrow <onboarding@resend.dev>',
             to: [email],
             subject: 'Seu acesso ao WeGrow',
@@ -143,6 +151,9 @@ export async function POST(request: Request) {
 </body>
 </html>`,
         });
+        if (sendError) return falhou(sendError.message);
+    } catch (e) {
+        return falhou((e as Error)?.message || 'erro');
     }
 
     return NextResponse.json({ ok: true }, { status: 201 });

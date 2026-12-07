@@ -178,8 +178,15 @@ export default function TeamPage() {
           const json = await res.json();
           if (!res.ok) throw new Error(json.erro || 'Erro ao criar acesso.');
 
-          setToastMessage(json.aviso ? `Acesso criado. ${json.aviso}` : "Acesso criado! Convite enviado por e-mail. 🎉");
-          setShowToast(true);
+          // Senha na tela fica numa janela que não some sozinha (o aviso de 3 s não dava tempo de copiar)
+          if (json.senhaTemp) alert(`Acesso criado, mas o e-mail não saiu.
+
+Passe para a pessoa:
+Login: ${json.email}
+Senha: ${json.senhaTemp}
+
+Entrar em: wegrow.app.br`);
+          else { setToastMessage("Acesso criado! Convite enviado por e-mail. 🎉"); setShowToast(true); }
       }
       setIsModalOpen(false);
       carregarEquipe();
@@ -209,12 +216,11 @@ export default function TeamPage() {
       const json = await res.json();
       if (!res.ok) throw new Error(json.erro || 'Erro ao redefinir senha.');
 
-      setToastMessage(
-        json.senhaTemp
-          ? `Senha redefinida: ${json.senhaTemp} (${json.aviso || 'repasse manualmente'})`
-          : `Nova senha enviada por e-mail para ${editingUser.email} ✅`
-      );
-      setShowToast(true);
+      if (json.senhaTemp) alert(`Senha redefinida. ${json.aviso || 'Repasse manualmente.'}
+
+Login: ${json.email}
+Senha: ${json.senhaTemp}`);
+      else { setToastMessage(`Nova senha enviada por e-mail para ${editingUser.email} ✅`); setShowToast(true); }
     } catch (error: any) {
       alert(`Erro: ${error.message}`);
     } finally {

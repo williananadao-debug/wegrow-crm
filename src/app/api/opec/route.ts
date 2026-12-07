@@ -23,6 +23,7 @@ export async function GET(request: Request) {
     const numeroContrato = searchParams.get('numero_contrato'); 
     
     const codigoEmissora = searchParams.get('codigo_emissora');
+    const pagina = Number(searchParams.get('pagina')) || 1; // modo ganho: 500 contratos por página
 
     // codigo_emissora é obrigatório — sem ele não entregamos dados de nenhum tenant
     const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -36,7 +37,7 @@ export async function GET(request: Request) {
             process.env.SUPABASE_SERVICE_ROLE_KEY!,
             { auth: { persistSession: false } }
         );
-        const contratosParaOpec = await montarPacotesOpec(supabaseAdmin, { codigoEmissora, status, dataInicial, dataFinal, idJob, numeroContrato });
+        const contratosParaOpec = await montarPacotesOpec(supabaseAdmin, { codigoEmissora, status, dataInicial, dataFinal, idJob, numeroContrato, pagina });
         return NextResponse.json(contratosParaOpec, { status: 200 });
 
     } catch (error) {

@@ -7,7 +7,14 @@ import { gerarJsonOpec } from '@/lib/opecIntegration';
 export type FiltrosOpec = {
   codigoEmissora: string; status?: string; dataInicial?: string | null; dataFinal?: string | null;
   idJob?: string | null; numeroContrato?: string | null;
+  /** Modo ganho: página de POR_PAGINA_GANHO contratos (1 = os mais recentes). */
+  pagina?: number | null;
 };
+
+// Antes era 100 por chamada (somando todas as emissoras da empresa): a Demais FM fecha ~130
+// contratos por mês e os mais antigos do período ficavam de fora (07/12/2026). 500 cabe folgado
+// no limite de resposta da Vercel (4,5 MB); passou disso, a OPEC pede ?pagina=2.
+export const POR_PAGINA_GANHO = 500;
 
 // status 'ganho' (padrão desde 02/11/2026): o contrato vai pra OPEC assim que o lead é marcado
 // como ganho, sem esperar o job de produção chegar em "entregue". Qualquer outro status segue o
@@ -34,7 +41,9 @@ export async function montarPacotesOpec(supabaseAdmin: SupabaseClient, f: Filtro
             let ql = supabaseAdmin.from('leads').select('*').eq('empresa_id', codigoEmissora).eq('status', 'ganho');
             if (dataInicial) ql = ql.gte('fechado_em', `${dataInicial}T00:00:00-03:00`);
             if (dataFinal) ql = ql.lte('fechado_em', `${dataFinal}T23:59:59.999-03:00`);
-            const { data } = await ql.order('fechado_em', { ascending: false, nullsFirst: false }).limit(100);
+            const pag = Math.max(1, Math.floor(Number(f.pagina) || 1));
+            const { data } = await ql.order('fechado_em', { ascending: false, nullsFirst: false }).order('id', { ascending: false })
+                .range((pag - 1) * POR_PAGINA_GANHO, pag * POR_PAGINA_GANHO - 1);
             leadsGanhos = data || [];
             if (leadsGanhos.length === 0) return [];
         }

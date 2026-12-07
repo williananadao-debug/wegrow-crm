@@ -54,10 +54,10 @@ jobs:
           COR=$(cat cor.txt)
           npx @capacitor/assets generate --android --iconBackgroundColor "$COR" --iconBackgroundColorDark "$COR" --splashBackgroundColor "$COR" --splashBackgroundColorDark "$COR"
       - run: npx cap sync android
-      - name: Android minimo 7.0 (minSdk 24, exigido pela Protecao Automatica do Google Play)
+      - name: Android minimo 7.0 (minSdk 24) e alvo Android 16 (targetSdk 36), exigidos pelo Google Play
         run: |
-          sed -i -E "s/minSdkVersion = [0-9]+/minSdkVersion = 24/" android/variables.gradle
-          grep -n "minSdkVersion" android/variables.gradle
+          sed -i -E "s/minSdkVersion = [0-9]+/minSdkVersion = 24/; s/(compileSdkVersion|targetSdkVersion) = 3[0-5]$/\1 = 36/" android/variables.gradle
+          grep -nE "minSdk|targetSdk|compileSdk" android/variables.gradle
       - name: Versão (cada execução sobe o número)
         run: |
           sed -i "s/versionCode 1$/versionCode ${{ github.run_number }}/; s/versionName \"1.0\"/versionName \"1.0.${{ github.run_number }}\"/" android/app/build.gradle

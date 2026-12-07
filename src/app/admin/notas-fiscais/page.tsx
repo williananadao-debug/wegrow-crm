@@ -4,7 +4,7 @@ import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/contexts/AuthContext';
 import {
   Receipt, ShieldAlert, Loader2, Save, Search, Check, X, AlertTriangle, RefreshCw, Mail, FileText,
-  Plus, CheckCircle2, Circle, Zap, Send,
+  Plus, CheckCircle2, Circle, Zap, Send, MessageCircle,
 } from 'lucide-react';
 import { SkeletonPage } from '@/components/Skeleton';
 
@@ -111,6 +111,16 @@ export default function NotasFiscaisPage() {
     setAcaoId(null);
     if (!ok) { alert(json.erro || 'Erro.'); return; }
     carregar();
+  };
+
+  // Cobrança do mês pelo WhatsApp: monta o texto (notas + Pix) e abre o WhatsApp com ele pronto
+  const enviarWhatsapp = async (n: Nota) => {
+    setAcaoId(n.id + 'whatsapp');
+    const { ok, json } = await post({ acao: 'whatsapp', empresa_id: n.empresa_id, competencia: n.competencia });
+    setAcaoId(null);
+    if (!ok) { alert(json.erro || 'Erro ao montar a mensagem.'); return; }
+    const tel = json.telefone ? (json.telefone.startsWith('55') ? json.telefone : `55${json.telefone}`) : '';
+    window.open(`https://wa.me/${tel}?text=${encodeURIComponent(json.texto)}`, '_blank', 'noopener');
   };
 
   const [refazendo, setRefazendo] = useState(false);
@@ -393,6 +403,11 @@ export default function NotasFiscaisPage() {
                                 {n.status !== 'ERROR' && (
                                   <button onClick={() => acaoNota(n, 'sincronizar')} title="Atualizar com o Asaas" className="p-1.5 rounded-md text-slate-500 hover:text-white hover:bg-white/[0.06]">
                                     {acaoId === n.id + 'sincronizar' ? <Loader2 size={14} className="animate-spin"/> : <RefreshCw size={14}/>}
+                                  </button>
+                                )}
+                                {n.status !== 'ERROR' && (
+                                  <button onClick={() => enviarWhatsapp(n)} title="Enviar a cobrança do mês no WhatsApp (notas + Pix)" className="p-1.5 rounded-md text-slate-500 hover:text-[#4ADE80] hover:bg-white/[0.06]">
+                                    {acaoId === n.id + 'whatsapp' ? <Loader2 size={14} className="animate-spin"/> : <MessageCircle size={14}/>}
                                   </button>
                                 )}
                                 {n.status === 'AUTHORIZED' && (

@@ -24,6 +24,7 @@ export default function AbaFaturamento({ empresa, token, onAtualizado }: AbaProp
     email_financeiro: empresa.billing?.email_financeiro ?? '',
     observacao: empresa.billing?.observacao ?? '',
     nf_por_emissora: !!empresa.billing?.nf_por_emissora,
+    cobranca_por_emissora: !!empresa.billing?.cobranca_por_emissora,
   });
   const [saving, setSaving] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -52,6 +53,7 @@ export default function AbaFaturamento({ empresa, token, onAtualizado }: AbaProp
       email_financeiro: empresa.billing?.email_financeiro ?? '',
       observacao: empresa.billing?.observacao ?? '',
       nf_por_emissora: !!empresa.billing?.nf_por_emissora,
+      cobranca_por_emissora: !!empresa.billing?.cobranca_por_emissora,
     });
     setErro(null);
   }, [empresa.id]);
@@ -68,6 +70,7 @@ export default function AbaFaturamento({ empresa, token, onAtualizado }: AbaProp
       observacao: form.observacao || null,
       // Só envia quando ligado: antes da migration 20261103140000 a coluna não existe
       ...(form.nf_por_emissora || empresa.billing?.nf_por_emissora ? { nf_por_emissora: form.nf_por_emissora } : {}),
+      ...(form.cobranca_por_emissora || empresa.billing?.cobranca_por_emissora ? { cobranca_por_emissora: form.cobranca_por_emissora && form.nf_por_emissora } : {}),
     };
     const { error } = await supabase.from('clientes_wegrow').upsert(payload, { onConflict: 'empresa_id' });
     if (error) { setSaving(false); setErro(error.message); return; }
@@ -254,6 +257,15 @@ export default function AbaFaturamento({ empresa, token, onAtualizado }: AbaProp
           <span className="text-[11px] text-slate-500">Emite uma NFS-e para cada emissora cadastrada em Unidades, no nome e CNPJ dela, dividindo o valor mensal entre elas.</span>
         </span>
       </label>
+      {form.nf_por_emissora && (
+        <label className="flex items-start gap-2.5 cursor-pointer bg-white/[0.03] border border-white/10 rounded-lg px-3 py-2.5 ml-5">
+          <input type="checkbox" checked={form.cobranca_por_emissora} onChange={e => setForm(f => ({ ...f, cobranca_por_emissora: e.target.checked }))} className="mt-0.5 accent-[#22C55E]" />
+          <span>
+            <span className="text-sm text-white font-medium block">Um Pix por emissora (cobrança separada por CNPJ)</span>
+            <span className="text-[11px] text-slate-500">No fechamento do mês, cada emissora recebe o próprio Pix com a sua parte, no CNPJ dela, em vez de um boleto único. Vale a partir do próximo fechamento.</span>
+          </span>
+        </label>
+      )}
       <div>
         <label className="text-xs font-medium text-slate-400 ml-1 mb-1 block">Observação</label>
         <textarea value={form.observacao} onChange={e => setForm(f => ({ ...f, observacao: e.target.value }))} rows={2} placeholder="Notas internas..." className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white text-sm font-medium outline-none focus:border-[#22C55E] transition-colors resize-none placeholder:text-slate-600"/>

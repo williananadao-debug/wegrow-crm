@@ -79,7 +79,70 @@ type Resultado = { ok: true; nota: any; notas?: any[]; jaExistia?: boolean; avis
 
 // Quem recebe a nota. Normalmente o próprio cliente; com nf_por_emissora (ex.: Demais FM) é
 // cada emissora de Unidades, com a razão social e o CNPJ dela e o valor mensal dividido.
-type Tomador = { unidadeId: string | null; nome: string; cnpj: string; valorCheio: number; emissora?: string };
+type Tomador = { unidadeId: string | null; nome: string; cnpj: string; valorCheio: number; emissora?: string; paymentId?: string | null };
+
+// Cliente do Asaas pelo CNPJ (cria se não existir)
+async function clienteAsaasPorCnpj(cnpj: string, nome: string, email: string | null) {
+  const busca = await asaasWegrow('GET', `/customers?cpfCnpj=${cnpj}`);
+  return (busca.data?.[0]?.id as string | undefined) || (await asaasWegrow('POST', '/customers', { name: nome, cpfCnpj: cnpj, email: email || undefined })).id as string;
+}
+
+/**
+ * Cobrança separada por emissora (clientes_wegrow.cobranca_por_emissora, ex.: Demais FM): em vez
+ * do boleto único da assinatura, cada CNPJ recebe o próprio Pix com a sua parte. A mensalidade da
+ * assinatura daquele mês é apagada no Asaas depois que as cobranças por emissora existem.
+ * Idempotente: se já criou antes (refazer o fechamento), reaproveita. Se a mensalidade já foi
+ * paga, não separa nada.
+ */
+async function separarCobrancaPorEmissora(db: SupabaseClient, empresaId: string, competencia: string, tomadores: Tomador[],
+  paymentIdAssinatura: string | null | undefined, parceiroId: string | null, email: string | null) {
+  const { montarSplit, carregarConfigCobranca, registrarPagamento } = await import('@/lib/cobrancaWegrow');
+  const pgAss = paymentIdAssinatura ? await asaasWegrow('GET', `/payments/${paymentIdAssinatura}`) : null;
+  if (pgAss && STATUS_PAGOS_PIX.includes(pgAss.status)) return;
+
+  // Cobranças avulsas já criadas para esta competência (externalReference = empresa)
+  const lista = await asaasWegrow('GET', `/payments?externalReference=${empresaId}&limit=100`);
+  const avulsas = (lista.data || []).filter((pg: any) => !pg.deleted && !pg.subscription && String(pg.dueDate || '').startsWith(competencia));
+  const vencimento = pgAss?.dueDate || avulsas[0]?.dueDate;
+  if (!vencimento) throw new Error(`nenhuma cobrança vencendo em ${competenciaLegivel(competencia)}`);
+
+  const config = await carregarConfigCobranca(db);
+  for (const t of tomadores) {
+    const customer = await clienteAsaasPorCnpj(t.cnpj, t.nome, email);
+    const existente = avulsas.find((pg: any) => pg.customer === customer);
+    if (existente) { t.paymentId = existente.id; continue; }
+    const { split } = await montarSplit(db, parceiroId, t.valorCheio);
+    const pg = await asaasWegrow('POST', '/payments', {
+      customer, billingType: 'PIX', value: t.valorCheio, dueDate: vencimento,
+      description: `Mensalidade WeGrow ${competenciaLegivel(competencia)} — ${t.emissora || t.nome}`,
+      externalReference: empresaId,
+      fine: { value: Number(config.multa_pct) || 0 }, interest: { value: Number(config.juros_mes_pct) || 0 },
+      ...(split.length ? { split } : {}),
+    });
+    t.paymentId = pg.id;
+    await registrarPagamento(db, pg, empresaId).catch(e => console.error('[nfWegrow] registrar avulsa', e));
+  }
+  // Tira o boleto único do mês (só depois de todas as cobranças separadas existirem)
+  if (pgAss && !pgAss.deleted && tomadores.every(t => t.paymentId)) {
+    await asaasWegrow('DELETE', `/payments/${pgAss.id}`);
+    await registrarPagamento(db, { ...pgAss, deleted: true }, empresaId).catch(e => console.error('[nfWegrow] registrar apagada', e));
+  }
+}
+
+// "Pagamento via Pix: <link> — vencimento dd/mm/aaaa" para a observação da nota
+async function obsDoPagamento(paymentId: string | null | undefined, sufixo = '') {
+  if (!paymentId) return '';
+  try {
+    const pg = await asaasWegrow('GET', `/payments/${paymentId}`);
+    if (!pg?.invoiceUrl || STATUS_PAGOS_PIX.includes(pg.status)) return '';
+    const [a, m, d] = String(pg.dueDate || '').split('-');
+    const venc = d ? ` — vencimento ${d}/${m}/${a}` : '';
+    return `Pagamento via Pix: ${pg.invoiceUrl}${venc}${sufixo ? ` ${sufixo}` : ''}.`;
+  } catch (err) {
+    console.error('[nfWegrow] link de pagamento', err);
+    return '';
+  }
+}
 
 export async function emitirNfWegrow(db: SupabaseClient, p: {
   empresaId: string; competencia?: string; paymentId?: string | null; origem: 'manual' | 'pagamento_recebido' | 'webhook' | 'cron' | 'fim_mes';
@@ -130,26 +193,29 @@ export async function emitirNfWegrow(db: SupabaseClient, p: {
     }
   }
 
+  // Cobrança separada por CNPJ (um Pix por emissora) — ver separarCobrancaPorEmissora
+  const separada = !!billing?.cobranca_por_emissora && !!billing?.nf_por_emissora && tomadores.length > 1;
+  if (separada) {
+    try { await separarCobrancaPorEmissora(db, p.empresaId, competencia, tomadores, p.paymentId, empresa?.parceiro_id || null, email); }
+    catch (err: any) { return { ok: false, erro: `Cobrança por emissora: ${err.message}` }; }
+  }
+
   // Link de pagamento do Asaas na observação da nota (baixa automática quando o cliente paga)
   let obsPix = '';
-  if (p.paymentId) {
-    try {
-      const pg = await asaasWegrow('GET', `/payments/${p.paymentId}`);
-      if (pg?.invoiceUrl && !STATUS_PAGOS_PIX.includes(pg.status)) {
-        const [a, m, d] = String(pg.dueDate || '').split('-');
-        const venc = d ? ` — vencimento ${d}/${m}/${a}` : '';
-        const unico = tomadores.length > 1 ? ` (cobrança única de R$ ${Number(pg.value).toFixed(2).replace('.', ',')} referente às ${tomadores.length} notas)` : '';
-        obsPix = `Pagamento via Pix: ${pg.invoiceUrl}${venc}${unico}.`;
-      }
-    } catch (err) {
-      console.error('[nfWegrow] link de pagamento', err);
+  if (!separada && p.paymentId) {
+    let valorUnico = '';
+    if (tomadores.length > 1) {
+      try { const pg = await asaasWegrow('GET', `/payments/${p.paymentId}`); valorUnico = `(cobrança única de R$ ${Number(pg.value).toFixed(2).replace('.', ',')} referente às ${tomadores.length} notas)`; }
+      catch { /* sem o valor, vai sem a frase */ }
     }
+    obsPix = await obsDoPagamento(p.paymentId, valorUnico);
   }
 
   const notas: any[] = [], erros: string[] = [];
   let todasJaExistiam = true;
   for (const t of tomadores) {
-    const r = await emitirParaTomador(db, config, p, competencia, t, Math.round(t.valorCheio * pctWegrow) / 100, [obsParceiro, obsPix].filter(Boolean).join(' '), email, tomadores.length > 1 || !!billing?.nf_por_emissora);
+    const obs = separada ? await obsDoPagamento(t.paymentId) : obsPix;
+    const r = await emitirParaTomador(db, config, p, competencia, t, Math.round(t.valorCheio * pctWegrow) / 100, [obsParceiro, obs].filter(Boolean).join(' '), email, tomadores.length > 1 || !!billing?.nf_por_emissora);
     if (r.ok) { notas.push(r.nota); if (!r.jaExistia) todasJaExistiam = false; }
     else erros.push(t.emissora ? `${t.emissora}: ${r.erro}` : r.erro);
   }
@@ -168,8 +234,9 @@ async function emitirParaTomador(db: SupabaseClient, config: ConfigNf, p: { empr
 
   // unidade_id/tomador só existem depois da migration 20261103140000; a nota única não usa
   const extra = porEmissora ? { unidade_id: t.unidadeId, tomador: `${t.emissora} · ${t.nome}` } : {};
-  // Com uma nota por emissora o boleto é um só (no CNPJ do cadastro), então a nota não se vincula a ele
-  const paymentId = porEmissora ? null : p.paymentId || null;
+  // Com uma nota por emissora e boleto único (no CNPJ do cadastro), a nota não se vincula a ele;
+  // com cobrança por emissora, cada nota fica ligada ao Pix da sua emissora.
+  const paymentId = t.paymentId || (porEmissora ? null : p.paymentId || null);
 
   const registrarErro = async (erro: string) => {
     await db.from('wegrow_notas_fiscais').insert({ empresa_id: p.empresaId, competencia, valor, status: 'ERROR', erro, email_para: email, origem: p.origem, asaas_payment_id: paymentId, ...extra });
@@ -187,12 +254,7 @@ async function emitirParaTomador(db: SupabaseClient, config: ConfigNf, p: { empr
       customerId = data?.asaas_customer_id || undefined;
     }
     if (!customerId) {
-      const busca = await asaasWegrow('GET', `/customers?cpfCnpj=${t.cnpj}`);
-      customerId = busca.data?.[0]?.id;
-      if (!customerId) {
-        const criado = await asaasWegrow('POST', '/customers', { name: t.nome, cpfCnpj: t.cnpj, email: email || undefined });
-        customerId = criado.id;
-      }
+      customerId = await clienteAsaasPorCnpj(t.cnpj, t.nome, email);
       if (!porEmissora) await db.from('clientes_wegrow').update({ asaas_customer_id: customerId }).eq('empresa_id', p.empresaId);
     }
 
@@ -351,13 +413,15 @@ async function cobrancaDaCompetencia(subscriptionId: string, competencia: string
 export async function emitirFechamentoMes(db: SupabaseClient, competencia = competenciaSeguinte()) {
   const resultado = { competencia, emitidas: 0, erros: [] as string[] };
   const { data: clientes } = await db.from('clientes_wegrow')
-    .select('empresa_id, asaas_subscription_id, razao_social').eq('assinatura_status', 'ativa').not('asaas_subscription_id', 'is', null);
+    .select('empresa_id, asaas_subscription_id, razao_social, cobranca_por_emissora').eq('assinatura_status', 'ativa').not('asaas_subscription_id', 'is', null);
   for (const c of clientes || []) {
     const nome = c.razao_social || c.empresa_id;
     try {
       const pg = await cobrancaDaCompetencia(c.asaas_subscription_id, competencia);
-      if (!pg) { resultado.erros.push(`${nome}: nenhuma cobrança vencendo em ${competenciaLegivel(competencia)}`); continue; }
-      const r = await emitirNfWegrow(db, { empresaId: c.empresa_id, competencia, paymentId: pg.id, origem: 'fim_mes' });
+      // Com cobrança por emissora a mensalidade da assinatura é apagada depois de separada: ao
+      // refazer, segue sem ela (as cobranças por emissora são achadas pela referência).
+      if (!pg && !c.cobranca_por_emissora) { resultado.erros.push(`${nome}: nenhuma cobrança vencendo em ${competenciaLegivel(competencia)}`); continue; }
+      const r = await emitirNfWegrow(db, { empresaId: c.empresa_id, competencia, paymentId: pg?.id || null, origem: 'fim_mes' });
       if (!r.ok) { resultado.erros.push(`${nome}: ${r.erro}`); continue; }
       if (!r.jaExistia) resultado.emitidas += r.notas?.length || 1;
       if (r.avisos) resultado.erros.push(...r.avisos.map(a => `${nome}: ${a}`));
@@ -404,8 +468,35 @@ async function enviarFechamentoMes(db: SupabaseClient, empresaId: string, compet
     catch (err) { console.error('[nfWegrow] fechamento: pix', err); }
   }
 
+  // Cobrança por emissora: cada nota tem o próprio Pix (asaas_payment_id diferente em cada uma)
+  const idsPg = notas.map(n => n.asaas_payment_id).filter(Boolean);
+  const pixPorNota = notas.length > 1 && idsPg.length === notas.length && new Set(idsPg).size === notas.length;
+  const pgNota = new Map<string, { pg: any; copiaCola: string }>();
+  if (pixPorNota) {
+    for (const id of idsPg) {
+      try {
+        const pgN = await asaasWegrow('GET', `/payments/${id}`);
+        let copiaCola = '';
+        if (!PAGOS.includes(pgN.status)) {
+          try { copiaCola = (await asaasWegrow('GET', `/payments/${id}/pixQrCode`)).payload || ''; } catch { /* só o link */ }
+        }
+        pgNota.set(id, { pg: pgN, copiaCola });
+      } catch (err) { console.error('[nfWegrow] fechamento: pix da nota', err); }
+    }
+    pg = null; // sem o bloco de pagamento único
+  }
+  const todasPagas = pixPorNota && [...pgNota.values()].length === notas.length && [...pgNota.values()].every(x => PAGOS.includes(x.pg.status));
+
   const comp = competenciaLegivel(competencia);
   const rotulo = 'margin:0 0 4px;font-size:10px;font-weight:900;color:#475569;text-transform:uppercase;letter-spacing:1px';
+  const pixNota = (n: any) => {
+    const x = n.asaas_payment_id ? pgNota.get(n.asaas_payment_id) : null;
+    if (!x) return '';
+    if (PAGOS.includes(x.pg.status)) return `<p style="margin:8px 0 0;font-size:12px;color:#22c55e;font-weight:700">Pago ✓</p>`;
+    return `<p style="margin:10px 0 6px;font-size:12px;color:#e2e8f0">Pix desta emissora: <strong>${brl(x.pg.value)}</strong> · vence ${dataBR(x.pg.dueDate)}</p>
+      ${x.pg.invoiceUrl ? `<a href="${esc(x.pg.invoiceUrl)}" style="display:inline-block;background:#22c55e;color:#0f172a;font-weight:900;font-size:12px;text-transform:uppercase;padding:10px 18px;border-radius:8px;text-decoration:none">Pagar com Pix</a>` : ''}
+      ${x.copiaCola ? `<p style="margin:8px 0 0;padding:8px;background:#0f172a;border:1px solid #1e293b;border-radius:6px;font-family:monospace;font-size:10px;color:#cbd5e1;word-break:break-all">${esc(x.copiaCola)}</p>` : ''}`;
+  };
   const linhasNotas = notas.map(n => {
     const [emissora, razao] = String(n.tomador || '').split(' · ');
     const quem = razao ? `${esc(emissora)} — ${esc(razao)}` : esc(cliente);
@@ -413,6 +504,7 @@ async function enviarFechamentoMes(db: SupabaseClient, empresaId: string, compet
       <p style="margin:0;font-size:13px;color:#fff;font-weight:700">NFS-e nº ${esc(n.numero || '—')} · ${brl(n.valor)}</p>
       <p style="margin:2px 0 6px;font-size:12px;color:#94a3b8">${quem}</p>
       <a href="${esc(n.pdf_url)}" style="font-size:12px;color:#22c55e;font-weight:700">Baixar PDF</a>${n.xml_url ? ` &nbsp;·&nbsp; <a href="${esc(n.xml_url)}" style="font-size:12px;color:#94a3b8">XML</a>` : ''}
+      ${pixNota(n)}
     </td></tr>`;
   }).join('');
 
@@ -446,7 +538,7 @@ async function enviarFechamentoMes(db: SupabaseClient, empresaId: string, compet
       <tr><td style="padding:32px">
         <p style="margin:0 0 8px;font-size:20px;font-weight:900;color:#fff">Mensalidade de ${comp}</p>
         <p style="margin:0 0 24px;font-size:14px;color:#94a3b8;line-height:1.6">
-          Olá! Seguem ${notas.length > 1 ? 'as notas fiscais' : 'a nota fiscal'} da mensalidade WeGrow de <strong style="color:#fff">${esc(cliente)}</strong>${pago ? '. O pagamento já foi recebido, obrigado!' : ' e os dados para pagamento.'}
+          Olá! Seguem ${notas.length > 1 ? 'as notas fiscais' : 'a nota fiscal'} da mensalidade WeGrow de <strong style="color:#fff">${esc(cliente)}</strong>${(pixPorNota ? todasPagas : pago) ? '. O pagamento já foi recebido, obrigado!' : pixPorNota ? ', cada uma com o Pix da sua emissora.' : ' e os dados para pagamento.'}
         </p>
         <table width="100%" cellpadding="0" cellspacing="0" style="background:#0b1120;border-radius:12px;border:1px solid #1e293b">${linhasNotas}</table>
         ${blocoPix}
@@ -463,4 +555,49 @@ async function enviarFechamentoMes(db: SupabaseClient, empresaId: string, compet
   } catch (err) {
     console.error('[nfWegrow] falha ao enviar fechamento', err);
   }
+}
+
+/**
+ * Texto da cobrança do mês para mandar no WhatsApp (botão na tela de Notas fiscais): notas com
+ * link do PDF e o Pix — um por emissora quando a cobrança é separada, senão o da mensalidade.
+ * O envio é pelo WhatsApp do próprio Willian (wa.me), sem custo de API.
+ */
+export async function mensagemWhatsappFechamento(db: SupabaseClient, empresaId: string, competencia: string) {
+  const [{ data: notas }, { data: billing }, { data: empresa }] = await Promise.all([
+    db.from('wegrow_notas_fiscais').select('*').eq('empresa_id', empresaId).eq('competencia', competencia)
+      .not('status', 'in', `(${STATUS_FINAIS_RUINS.join(',')})`).order('tomador'),
+    db.from('clientes_wegrow').select('razao_social, asaas_subscription_id, whatsapp').eq('empresa_id', empresaId).maybeSingle(),
+    db.from('empresas').select('nome').eq('id', empresaId).maybeSingle(),
+  ]);
+  if (!notas?.length) throw new Error('Nenhuma nota desse cliente nessa competência.');
+  const cliente = billing?.razao_social || empresa?.nome || '';
+  const comp = competenciaLegivel(competencia);
+
+  const pixDe = async (id: string) => {
+    const pg = await asaasWegrow('GET', `/payments/${id}`);
+    if (PAGOS.includes(pg.status)) return `   ✅ Pago`;
+    return `   💰 ${brl(pg.value)} · vence ${dataBR(pg.dueDate)}\n   Pagar com Pix: ${pg.invoiceUrl}`;
+  };
+  const idsPg = notas.map(n => n.asaas_payment_id).filter(Boolean);
+  const pixPorNota = notas.length > 1 && idsPg.length === notas.length && new Set(idsPg).size === notas.length;
+
+  const linhas: string[] = [];
+  for (const n of notas) {
+    const [emissora] = String(n.tomador || '').split(' · ');
+    linhas.push(`📄 *NFS-e nº ${n.numero || '(em emissão)'}*${n.tomador ? ` — ${emissora}` : ''} · ${brl(n.valor)}${n.pdf_url ? `\n   Nota: ${n.pdf_url}` : ''}`);
+    if (pixPorNota) linhas.push(await pixDe(n.asaas_payment_id).catch(() => ''));
+  }
+  let rodape = '';
+  if (!pixPorNota) {
+    const pid = notas.find(n => n.asaas_payment_id)?.asaas_payment_id;
+    const pg = pid ? await asaasWegrow('GET', `/payments/${pid}`).catch(() => null)
+      : billing?.asaas_subscription_id ? await cobrancaDaCompetencia(billing.asaas_subscription_id, competencia).catch(() => null) : null;
+    if (pg) rodape = PAGOS.includes(pg.status) ? '\n✅ Pagamento já recebido, obrigado!'
+      : `\n💰 *Total: ${brl(pg.value)}* · vence ${dataBR(pg.dueDate)}\nPagar com Pix: ${pg.invoiceUrl}`;
+  }
+  const texto = [
+    `Olá! Segue${notas.length > 1 ? 'm as notas fiscais' : ' a nota fiscal'} da mensalidade WeGrow de *${comp}* — ${cliente}${pixPorNota ? ', com o Pix de cada emissora' : ''}:`,
+    '', ...linhas.filter(Boolean), rodape, '', 'Qualquer dúvida, estou à disposição. Obrigado! 🙏',
+  ].join('\n');
+  return { telefone: String(billing?.whatsapp || '').replace(/\D/g, ''), texto };
 }

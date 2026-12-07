@@ -69,7 +69,7 @@ async function garantirClienteAsaas(db: SupabaseClient, empresaId: string, billi
 
 // Split do parceiro da empresa (nenhum se a empresa não tem parceiro, ele está pausado ou ainda
 // não informou a carteira Asaas)
-async function montarSplit(db: SupabaseClient, parceiroId: string | null, valor: number) {
+export async function montarSplit(db: SupabaseClient, parceiroId: string | null, valor: number) {
   if (!parceiroId) return { split: [] as any[], parceiro: null as any };
   const { data: parceiro } = await db.from('parceiros').select('id, nome, ativo, comissao_pct, asaas_wallet_id, split_base').eq('id', parceiroId).maybeSingle();
   const pct = Number(parceiro?.comissao_pct) || 0;

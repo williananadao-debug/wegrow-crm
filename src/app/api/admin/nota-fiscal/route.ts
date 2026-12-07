@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/acessoEmpresa';
-import { asaasWegrow, ambienteAsaasWegrow, carregarConfigNf, competenciaSeguinte, emitirFechamentoMes, emitirNfWegrow, sincronizarNfWegrow, sincronizarPendentesNfWegrow } from '@/lib/nfWegrow';
+import { asaasWegrow, ambienteAsaasWegrow, carregarConfigNf, competenciaSeguinte, emitirFechamentoMes, emitirNfWegrow, sincronizarNfWegrow, sincronizarPendentesNfWegrow, mensagemWhatsappFechamento } from '@/lib/nfWegrow';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -55,6 +55,12 @@ export async function POST(request: Request) {
   let body: any;
   try { body = await request.json(); } catch { return NextResponse.json({ erro: 'Corpo inválido.' }, { status: 400 }); }
   const db = supabaseAdmin();
+
+  if (body.acao === 'whatsapp') {
+    try {
+      return NextResponse.json(await mensagemWhatsappFechamento(db, String(body.empresa_id || ''), String(body.competencia || '')));
+    } catch (err: any) { return NextResponse.json({ erro: err.message }, { status: 400 }); }
+  }
 
   if (body.acao === 'salvar') {
     const patch: Record<string, any> = { updated_at: new Date().toISOString() };

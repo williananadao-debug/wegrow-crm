@@ -1,6 +1,7 @@
 export type Billing = {
   empresa_id: string;
   nf_por_emissora?: boolean;
+  cobranca_por_emissora?: boolean;
   valor_mensal: number;
   proximo_vencimento: string | null;
   whatsapp: string | null;

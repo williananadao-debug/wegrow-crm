@@ -54,6 +54,10 @@ jobs:
           COR=$(cat cor.txt)
           npx @capacitor/assets generate --android --iconBackgroundColor "$COR" --iconBackgroundColorDark "$COR" --splashBackgroundColor "$COR" --splashBackgroundColorDark "$COR"
       - run: npx cap sync android
+      - name: Android minimo 7.0 (minSdk 24, exigido pela Protecao Automatica do Google Play)
+        run: |
+          sed -i -E "s/minSdkVersion = [0-9]+/minSdkVersion = 24/" android/variables.gradle
+          grep -n "minSdkVersion" android/variables.gradle
       - name: Versão (cada execução sobe o número, para instalar por cima da anterior)
         run: sed -i "s/versionCode 1$/versionCode ${{ github.run_number }}/; s/versionName \"1.0\"/versionName \"1.0.${{ github.run_number }}\"/" android/app/build.gradle
       # Assinado sempre com a mesma chave ("upload"): o celular aceita atualizar por cima.

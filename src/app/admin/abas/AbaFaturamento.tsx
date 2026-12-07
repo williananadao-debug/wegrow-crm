@@ -66,7 +66,8 @@ export default function AbaFaturamento({ empresa, token, onAtualizado }: AbaProp
       proximo_vencimento: form.proximo_vencimento || null,
       whatsapp: form.whatsapp || null,
       contato: form.contato || null,
-      email_financeiro: form.email_financeiro.trim().toLowerCase() || null,
+      // Vários e-mails: separados por vírgula (todos recebem a nota e a cobrança)
+      email_financeiro: form.email_financeiro.toLowerCase().split(/[,;\s]+/).map(e => e.trim()).filter(Boolean).join(', ') || null,
       observacao: form.observacao || null,
       // Só envia quando ligado: antes da migration 20261103140000 a coluna não existe
       ...(form.nf_por_emissora || empresa.billing?.nf_por_emissora ? { nf_por_emissora: form.nf_por_emissora } : {}),
@@ -246,8 +247,8 @@ export default function AbaFaturamento({ empresa, token, onAtualizado }: AbaProp
         </div>
       </div>
       <div>
-        <label className="text-xs font-medium text-slate-400 ml-1 mb-1 block">E-mail financeiro (recebe a nota fiscal)</label>
-        <input type="email" value={form.email_financeiro} onChange={e => setForm(f => ({ ...f, email_financeiro: e.target.value }))} placeholder={empresa.billing?.contrato_signer_email || 'financeiro@cliente.com.br'} className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2.5 text-white text-sm font-medium outline-none focus:border-[#22C55E] transition-colors placeholder:text-slate-600"/>
+        <label className="text-xs font-medium text-slate-400 ml-1 mb-1 block">E-mail financeiro (recebe a nota fiscal) — vários: separe por vírgula</label>
+        <input type="text" inputMode="email" value={form.email_financeiro} onChange={e => setForm(f => ({ ...f, email_financeiro: e.target.value }))} placeholder={empresa.billing?.contrato_signer_email || 'financeiro@cliente.com.br, dono@cliente.com.br'} className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2.5 text-white text-sm font-medium outline-none focus:border-[#22C55E] transition-colors placeholder:text-slate-600"/>
         {!form.email_financeiro && empresa.billing?.contrato_signer_email && <p className="text-[11px] text-slate-500 mt-1 ml-1">Vazio = vai para quem assinou o contrato ({empresa.billing.contrato_signer_email}).</p>}
       </div>
       <label className="flex items-start gap-2.5 cursor-pointer bg-white/[0.03] border border-white/10 rounded-lg px-3 py-2.5">

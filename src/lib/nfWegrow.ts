@@ -70,7 +70,11 @@ async function emailCopiaNf(): Promise<string | null> {
   try { emailCopiaCache = (await asaasWegrow('GET', '/myAccount'))?.email || null; } catch { emailCopiaCache = null; }
   return emailCopiaCache ?? null;
 }
-const comCopia = async (para: string) => { const c = await emailCopiaNf(); return c && c.toLowerCase() !== String(para).toLowerCase() ? { bcc: [c] } : {}; };
+/** "a@x.com, b@y.com" (vírgula, ponto e vírgula ou espaço) → lista de e-mails válidos, sem repetir. */
+export function listaEmails(s: string | null | undefined): string[] {
+  return [...new Set(String(s || '').toLowerCase().split(/[,;\s]+/).map(e => e.trim()).filter(e => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)))];
+}
+const comCopia = async (para: string) => { const c = await emailCopiaNf(); return c && !listaEmails(para).includes(c.toLowerCase()) ? { bcc: [c] } : {}; };
 
 const STATUS_PAGOS_PIX = ['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH'];
 const STATUS_FINAIS_RUINS = ['CANCELED', 'ERROR', 'CANCELLATION_DENIED'];
@@ -84,7 +88,13 @@ type Tomador = { unidadeId: string | null; nome: string; cnpj: string; valorChei
 // Cliente do Asaas pelo CNPJ (cria se não existir)
 async function clienteAsaasPorCnpj(cnpj: string, nome: string, email: string | null) {
   const busca = await asaasWegrow('GET', `/customers?cpfCnpj=${cnpj}`);
-  return (busca.data?.[0]?.id as string | undefined) || (await asaasWegrow('POST', '/customers', { name: nome, cpfCnpj: cnpj, email: email || undefined })).id as string;
+  return (busca.data?.[0]?.id as string | undefined) || (await asaasWegrow('POST', '/customers', { name: nome, cpfCnpj: cnpj, ...emailsAsaas(email) })).id as string;
+}
+
+/** Campos de e-mail do cliente no Asaas: o primeiro em email, os outros em additionalEmails. */
+export function emailsAsaas(s: string | null | undefined) {
+  const [email, ...outros] = listaEmails(s);
+  return { email: email || undefined, ...(outros.length ? { additionalEmails: outros.join(',') } : {}) };
 }
 
 /**
@@ -337,7 +347,7 @@ async function enviarEmailSePreciso(db: SupabaseClient, nota: any, config: Confi
     const comp = competenciaLegivel(nota.competencia);
     await resend.emails.send({
       from: process.env.RESEND_FROM_EMAIL || 'WeGrow <onboarding@resend.dev>',
-      to: [nota.email_para],
+      to: listaEmails(nota.email_para),
       ...(await comCopia(nota.email_para)),
       subject: `Nota fiscal WeGrow — ${comp}${nota.numero ? ` · NFS-e nº ${nota.numero}` : ''}`,
       html: `
@@ -525,7 +535,7 @@ async function enviarFechamentoMes(db: SupabaseClient, empresaId: string, compet
     const resend = new Resend(process.env.RESEND_API_KEY);
     await resend.emails.send({
       from: process.env.RESEND_FROM_EMAIL || 'WeGrow <onboarding@resend.dev>',
-      to: [para],
+      to: listaEmails(para),
       ...(await comCopia(para)),
       subject: `WeGrow — nota fiscal e Pix da mensalidade ${comp}`,
       html: `<!DOCTYPE html><html lang="pt-br"><head><meta charset="UTF-8"></head>

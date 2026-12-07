@@ -10,7 +10,7 @@
 // (parceiros.asaas_wallet_id) no ato do pagamento. Base 'bruto' = % do valor cheio da
 // mensalidade (fixedValue); 'liquido' = % do valor depois da tarifa do Asaas (percentualValue).
 import { SupabaseClient } from '@supabase/supabase-js';
-import { asaasWegrow } from '@/lib/nfWegrow';
+import { asaasWegrow, emailsAsaas, listaEmails } from '@/lib/nfWegrow';
 
 export const STATUS_PAGOS = ['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH'];
 const STATUS_ABERTOS = ['PENDING', 'OVERDUE', 'AWAITING_RISK_ANALYSIS'];
@@ -61,7 +61,7 @@ async function garantirClienteAsaas(db: SupabaseClient, empresaId: string, billi
   if (!customerId) {
     const busca = await asaasWegrow('GET', `/customers?cpfCnpj=${cnpj}`);
     customerId = busca.data?.[0]?.id;
-    if (!customerId) customerId = (await asaasWegrow('POST', '/customers', { name: razaoSocial, cpfCnpj: cnpj, email })).id;
+    if (!customerId) customerId = (await asaasWegrow('POST', '/customers', { name: razaoSocial, cpfCnpj: cnpj, ...emailsAsaas(email) })).id;
     await db.from('clientes_wegrow').update({ asaas_customer_id: customerId }).eq('empresa_id', empresaId);
   }
   return { customerId: customerId!, razaoSocial };
@@ -301,7 +301,7 @@ async function enviarEtapa(db: SupabaseClient, pg: any, etapa: Etapa, config: Co
     const { Resend } = await import('resend');
     await new Resend(process.env.RESEND_API_KEY).emails.send({
       from: process.env.RESEND_FROM_EMAIL || 'WeGrow <onboarding@resend.dev>',
-      to: [para],
+      to: listaEmails(para),
       subject: t.assunto,
       html: emailHtml(t.titulo, t.texto, pg, billing?.razao_social || ''),
     });

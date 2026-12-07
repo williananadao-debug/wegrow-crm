@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { registrarAuditoria } from '@/lib/auditoria';
 import { supabaseAdmin } from '@/lib/acessoEmpresa';
-import { asaasWegrow } from '@/lib/nfWegrow';
+import { asaasWegrow, emailsAsaas } from '@/lib/nfWegrow';
 import { cancelarAssinatura, carregarConfigCobranca, salvarAssinatura, sincronizarAssinatura, hojeBR, STATUS_PAGOS } from '@/lib/cobrancaWegrow';
 
 export const dynamic = 'force-dynamic';
@@ -120,7 +120,7 @@ export async function POST(request: Request) {
     let customerId = billing?.asaas_customer_id as string | undefined;
     if (!customerId) {
       const busca = await asaasWegrow('GET', `/customers?cpfCnpj=${cnpj}`);
-      customerId = busca.data?.[0]?.id || (await asaasWegrow('POST', '/customers', { name: razaoSocial, cpfCnpj: cnpj, email: billing?.email_financeiro || undefined })).id;
+      customerId = busca.data?.[0]?.id || (await asaasWegrow('POST', '/customers', { name: razaoSocial, cpfCnpj: cnpj, ...emailsAsaas(billing?.email_financeiro) })).id;
     }
 
     const payment = await asaasWegrow('POST', '/payments', {

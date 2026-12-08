@@ -67,6 +67,10 @@ export async function DELETE(request: Request) {
         }, { status: 409 });
     }
 
+    // Avisos do sistema para o próprio usuário (notifications.user_id sem cascata) travavam a exclusão
+    // com "Database error deleting user": não são histórico, saem junto.
+    await supabaseAdmin.from('notifications').delete().eq('user_id', userId);
+
     // Login primeiro: se falhar, o perfil continua e nada fica pela metade.
     const { error: deleteError } = await supabaseAdmin.auth.admin.deleteUser(userId);
     if (deleteError) {

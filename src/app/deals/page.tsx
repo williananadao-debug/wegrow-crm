@@ -1645,10 +1645,16 @@ export default function DealsPage() {
           return;
       }
 
+      // Venda ganha só o diretor exclui (trava no banco, migration 20261209120000): avisa antes
+      // em vez de deixar o banco recusar em silêncio e o card sumir só da tela.
+      const SO_DIRETOR = 'Esta oportunidade já está em Ganho (venda fechada) e só o diretor pode excluí-la. Se a venda não aconteceu, mova para Perdido ou peça ao diretor.';
+      if (!isDirector && leads.find(l => l.id === id)?.status === 'ganho') { alert(SO_DIRETOR); return; }
+
       try {
-          const { error } = await supabase.from('leads').delete().eq('id', id);
+          const { data: apagados, error } = await supabase.from('leads').delete().eq('id', id).select('id');
           if (error) throw error;
-          
+          if (!apagados?.length) { alert(SO_DIRETOR); return; }
+
           setLeads(prev => prev.filter(l => l.id !== id));
           if (isModalOpen) setIsModalOpen(false);
       } catch(error: any) {
@@ -1656,7 +1662,7 @@ export default function DealsPage() {
               alert("⚠️ Você está sem internet. Não é possível deletar leads no modo offline.");
           }
       }
-  }, [isModalOpen]);
+  }, [isModalOpen, isDirector, leads]);
 
   const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
       if (!e.target.files?.[0]) return;

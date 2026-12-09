@@ -55,7 +55,7 @@ export async function GET(request: Request) {
 
     const { data: leads, error } = await supabase
         .from('leads')
-        .select('id, empresa, valor_total, parcelas, vencimento, vencimentos_datas, cnpj, client_id, empresa_id, cobrancas_recorrentes')
+        .select('id, empresa, valor_total, parcelas, vencimento, vencimentos_datas, cnpj, client_id, empresa_id, cobrancas_recorrentes, parcelas_detalhe, cobrancas_manuais')
         .eq('status', 'ganho')
         .not('parcelas', 'is', null);
 
@@ -66,6 +66,19 @@ export async function GET(request: Request) {
     for (const lead of leads || []) {
         const qtdParcelas = parseInt(String(lead.parcelas), 10) || 1;
         if (qtdParcelas <= 1) continue;
+
+        // Venda com parcelas definidas (datas/valores em parcelas_detalhe) ou com boletos já
+        // gerados pelo Pulse (cobrancas_manuais) tem o próprio plano de pagamento: o robô não
+        // cobra por cima. Antes ele emitia na Asaas um boleto extra de valor_total/parcelas
+        // todo mês (ex.: LD-3631, combinado 50 mil + 5x 10 mil + 65 mil, recebeu boletos de
+        // 33 mil em nov e dez além dos de 10 mil) — boleto real, duplicado e com valor errado.
+        const temPlanoProprio =
+            (Array.isArray(lead.parcelas_detalhe) && lead.parcelas_detalhe.length > 0) ||
+            (Array.isArray(lead.cobrancas_manuais) && lead.cobrancas_manuais.length > 0);
+        if (temPlanoProprio) {
+            resultados.push({ lead: lead.id, empresa: lead.empresa, status: 'pulado', motivo: 'venda com parcelas/boletos próprios' });
+            continue;
+        }
 
         const cobrancasExistentes: any[] = Array.isArray(lead.cobrancas_recorrentes) ? lead.cobrancas_recorrentes : [];
         if (cobrancasExistentes.some(c => c.mes === mesAtual)) continue;

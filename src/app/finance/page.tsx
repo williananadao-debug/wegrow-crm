@@ -5,13 +5,14 @@ import {
   Plus, TrendingUp, AlertTriangle, FileText, Barcode,
   DollarSign, CheckCircle2, Clock, Filter, Loader2, X, RefreshCw,
   MessageCircle, Bell, History, QrCode, Copy, ExternalLink, Zap,
-  Wallet, Trash2, Repeat
+  Wallet, Trash2, Repeat, ChevronRight
 } from 'lucide-react';
 import { SkeletonPage } from '@/components/Skeleton';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/contexts/AuthContext';
 import { resumirVencimentos, temAlgo, hojeLocal, diasAte, DIAS_AVISO_VENCIMENTO, type ResumoLado } from '@/lib/vencimentosFinanceiros';
 import { useUnidades } from '@/lib/useUnidades';
+import { planoPagamento, type LeadPagamento } from '@/lib/planoPagamento';
 
 type Atividade = { id: number; tipo: string; descricao: string; created_at: string; };
 type Despesa = {
@@ -269,20 +270,144 @@ function FinanceiroPadrao({ isCDL }: { isCDL: boolean }) {
       .eq('empresa_id', perfil?.empresa_id)
       .eq('tipo', 'entrada')
       .order('data_vencimento', { ascending: true });
-    setEntradas((data || []) as Despesa[]);
+    const lista = (data || []) as Despesa[];
+    setEntradas(lista);
+    await carregarLeadsDasEntradas(lista);
     setLoadingEntradas(false);
   };
 
+  // --- Venda agrupada em Contas a Receber: a linha da venda abre nas parcelas ---
+  // Parcelas vêm de dois jeitos: (a) venda com um lançamento por parcela (cargas/importações:
+  // "TRAILER Fulano - Parcela 3/10"), cada uma com baixa própria no lançamento; (b) venda do
+  // Pulse com um lançamento só do total — as parcelas são o plano da venda (entrada + carnê +
+  // boletos Asaas, ver planoPagamento), com baixa manual em leads.parcelas_pagas, a mesma que
+  // a tela da venda e o Portal do Cliente usam. Boleto Asaas pago dá baixa sozinho (webhook).
+  const [leadsPlano, setLeadsPlano] = useState<Record<number, LeadPagamento & { id: number; empresa: string }>>({});
+  const [vendasAbertas, setVendasAbertas] = useState<Set<number>>(new Set());
+  const leadIdDe = (d: Despesa): number | null => {
+    if (d.titulo.startsWith('RECORRENTE:')) return null; // cobrança do robô antigo: fica avulsa
+    if (d.lead_id) return Number(d.lead_id);
+    const m = d.titulo.startsWith('VENDA') ? d.titulo.match(/LD-(\d+)/) : null;
+    return m ? Number(m[1]) : null;
+  };
+  const carregarLeadsDasEntradas = async (lista: Despesa[]) => {
+    const ids = [...new Set(lista.map(leadIdDe).filter((x): x is number => Boolean(x)))];
+    const mapa: Record<number, any> = {};
+    for (let i = 0; i < ids.length; i += 200) {
+      const { data } = await supabase.from('leads')
+        .select('id, empresa, valor_total, valor_entrada, parcelas, vencimento, vencimentos_datas, parcelas_detalhe, cobrancas_manuais, parcelas_pagas')
+        .in('id', ids.slice(i, i + 200));
+      (data || []).forEach((l: any) => { mapa[l.id] = l; });
+    }
+    setLeadsPlano(mapa);
+  };
+
+  type ParcelaLinha = {
+    chave: string; rotulo: string; valor: number; vencimento: string; pago: boolean; pagoEm: string | null;
+    tipo: 'lancamento' | 'plano'; lanc?: Despesa; origem?: 'asaas' | 'contrato';
+    pagoPelaAsaas?: boolean; vendaInteira?: boolean; boletoUrl?: string | null;
+  };
+  type GrupoVenda = { leadId: number; titulo: string; unidade: string | null; lancPrincipal: Despesa; parcelas: ParcelaLinha[] };
+
+  const { gruposVenda, lancsAgrupados } = useMemo(() => {
+    const porLead = new Map<number, Despesa[]>();
+    entradas.forEach(d => {
+      const id = leadIdDe(d);
+      if (id) porLead.set(id, [...(porLead.get(id) || []), d]);
+    });
+    const grupos: GrupoVenda[] = [];
+    const agrupados = new Set<number>();
+    porLead.forEach((lancs, leadId) => {
+      const lead = leadsPlano[leadId];
+      let parcelas: ParcelaLinha[] = [];
+      if (lancs.length > 1) {
+        parcelas = [...lancs].sort((a, b) => (a.data_vencimento || '').localeCompare(b.data_vencimento || '')).map(l => ({
+          chave: `l${l.id}`, rotulo: l.titulo.includes(' - ') ? l.titulo.substring(l.titulo.lastIndexOf(' - ') + 3) : l.titulo,
+          valor: Number(l.valor) || 0, vencimento: l.data_vencimento, pago: l.status === 'pago', pagoEm: l.data_pagamento,
+          tipo: 'lancamento', lanc: l,
+        }));
+      } else if (lead) {
+        const lanc = lancs[0];
+        const plano = planoPagamento(lead);
+        if (plano.length <= 1) return;
+        const algumMarcado = plano.some(p => p.pago);
+        parcelas = plano.map(p => {
+          // Venda inteira baixada de uma vez (botão antigo) e nenhuma parcela marcada: mostra
+          // todas como pagas por essa baixa, pra não parecer que tem parcela em aberto.
+          const vendaInteira = lanc.status === 'pago' && !algumMarcado;
+          return {
+            chave: p.chave, rotulo: p.rotulo, valor: p.valor, vencimento: p.vencimento || lanc.data_vencimento,
+            pago: p.pago || vendaInteira, pagoEm: p.pagoEm || (vendaInteira ? lanc.data_pagamento : null),
+            tipo: 'plano' as const, lanc, origem: p.origem, pagoPelaAsaas: p.pagoPelaAsaas, vendaInteira: vendaInteira && !p.pago,
+            boletoUrl: p.boletoUrl,
+          };
+        });
+      } else return;
+      const principal = lancs[0];
+      lancs.forEach(l => agrupados.add(l.id));
+      const titulo = lead?.empresa
+        ? `${lead.empresa} — OS LD-${String(leadId).padStart(4, '0')}`
+        : principal.titulo.replace(/\s*-\s*(Entrada|Parcela|Saldo|Complemento).*$/i, '');
+      grupos.push({ leadId, titulo, unidade: principal.unidade, lancPrincipal: principal, parcelas });
+    });
+    return { gruposVenda: grupos, lancsAgrupados: agrupados };
+  }, [entradas, leadsPlano]);
+
+  const marcarParcelaPlano = async (g: GrupoVenda, p: ParcelaLinha, data: string | null) => {
+    const lead = leadsPlano[g.leadId];
+    if (!lead) return;
+    setSalvando(`${g.leadId}:${p.chave}`);
+    const pagas = { ...(lead.parcelas_pagas && typeof lead.parcelas_pagas === 'object' ? lead.parcelas_pagas : {}) };
+    if (data) pagas[p.chave] = data; else delete pagas[p.chave];
+    const { error } = await supabase.from('leads').update({ parcelas_pagas: pagas }).eq('id', g.leadId);
+    if (error) { setSalvando(null); alert('Erro ao salvar: ' + error.message); return; }
+    const novoLead = { ...lead, parcelas_pagas: pagas };
+    setLeadsPlano(prev => ({ ...prev, [g.leadId]: novoLead }));
+    // Lançamento da venda acompanha: tudo pago -> pago (data do último pagamento); senão pendente.
+    const plano = planoPagamento(novoLead);
+    const tudoPago = plano.length > 0 && plano.every(x => x.pago);
+    const lanc = g.lancPrincipal;
+    if (tudoPago && lanc.status !== 'pago') {
+      const ultima = plano.map(x => x.pagoEm || '').filter(Boolean).sort().pop() || data || hoje;
+      await supabase.from('lancamentos').update({ status: 'pago', data_pagamento: ultima }).eq('id', lanc.id);
+      setEntradas(prev => prev.map(d => d.id === lanc.id ? { ...d, status: 'pago', data_pagamento: ultima } : d));
+    } else if (!tudoPago && lanc.status === 'pago') {
+      await supabase.from('lancamentos').update({ status: 'pendente', data_pagamento: null }).eq('id', lanc.id);
+      setEntradas(prev => prev.map(d => d.id === lanc.id ? { ...d, status: 'pendente', data_pagamento: null } : d));
+    }
+    setSalvando(null);
+  };
+
   const [buscaEntrada, setBuscaEntrada] = useState('');
+  const confereBusca = (t: string) => !buscaEntrada.trim() || t.toLowerCase().includes(buscaEntrada.trim().toLowerCase());
+  // Linhas avulsas (lançamento que não é de venda agrupada) com vencimento no mês.
   const entradasDoMes = useMemo(
     () => entradas
+      .filter(d => !lancsAgrupados.has(d.id))
       .filter(d => d.data_vencimento?.substring(0, 7) === mesEntradas)
       .filter(d => !filtroUnidade || d.unidade === filtroUnidade)
-      .filter(d => !buscaEntrada.trim() || d.titulo.toLowerCase().includes(buscaEntrada.trim().toLowerCase())),
-    [entradas, mesEntradas, filtroUnidade, buscaEntrada]
+      .filter(d => confereBusca(d.titulo)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [entradas, lancsAgrupados, mesEntradas, filtroUnidade, buscaEntrada]
   );
-  const totalEntradasMes = entradasDoMes.reduce((s, d) => s + (Number(d.valor) || 0), 0);
-  const totalEntradasRecebidas = entradasDoMes.filter(d => d.status === 'pago').reduce((s, d) => s + (Number(d.valor) || 0), 0);
+  // Vendas com alguma parcela vencendo no mês — a linha da venda abre em todas as parcelas.
+  const vendasDoMes = useMemo(
+    () => gruposVenda
+      .filter(g => g.parcelas.some(p => p.vencimento?.substring(0, 7) === mesEntradas))
+      .filter(g => !filtroUnidade || g.unidade === filtroUnidade)
+      .filter(g => confereBusca(g.titulo))
+      .sort((a, b) => {
+        const pa = a.parcelas.find(p => p.vencimento?.substring(0, 7) === mesEntradas)?.vencimento || '';
+        const pb = b.parcelas.find(p => p.vencimento?.substring(0, 7) === mesEntradas)?.vencimento || '';
+        return pa.localeCompare(pb);
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [gruposVenda, mesEntradas, filtroUnidade, buscaEntrada]
+  );
+  const parcelasDoMes = vendasDoMes.flatMap(g => g.parcelas.filter(p => p.vencimento?.substring(0, 7) === mesEntradas));
+  const totalEntradasMes = entradasDoMes.reduce((s, d) => s + (Number(d.valor) || 0), 0) + parcelasDoMes.reduce((s, p) => s + p.valor, 0);
+  const totalEntradasRecebidas = entradasDoMes.filter(d => d.status === 'pago').reduce((s, d) => s + (Number(d.valor) || 0), 0)
+    + parcelasDoMes.filter(p => p.pago).reduce((s, p) => s + p.valor, 0);
   const totalEntradasPendentes = totalEntradasMes - totalEntradasRecebidas;
 
   const marcarEntradaPaga = async (id: number, data: string) => {
@@ -1199,13 +1324,119 @@ function FinanceiroPadrao({ isCDL }: { isCDL: boolean }) {
             </div>
             {loadingEntradas ? (
               <div className="p-10 text-center"><Loader2 className="animate-spin text-slate-600 mx-auto" size={28}/></div>
-            ) : entradasDoMes.length === 0 ? (
+            ) : entradasDoMes.length === 0 && vendasDoMes.length === 0 ? (
               <div className="p-10 text-center">
                 <DollarSign size={32} className="text-slate-600 mx-auto mb-2"/>
                 <p className="text-slate-500 text-sm font-bold">Nenhum recebimento neste mês.</p>
               </div>
             ) : (
               <div className="divide-y divide-white/5">
+                {vendasDoMes.map(g => {
+                  const aberta = vendasAbertas.has(g.leadId);
+                  const doMes = g.parcelas.filter(p => p.vencimento?.substring(0, 7) === mesEntradas);
+                  const valorMes = doMes.reduce((s, p) => s + p.valor, 0);
+                  const total = g.parcelas.reduce((s, p) => s + p.valor, 0);
+                  const recebido = g.parcelas.filter(p => p.pago).reduce((s, p) => s + p.valor, 0);
+                  const qtdPagas = g.parcelas.filter(p => p.pago).length;
+                  const abertaMes = doMes.filter(p => !p.pago).sort((a, b) => a.vencimento.localeCompare(b.vencimento))[0];
+                  const atrasadas = g.parcelas.filter(p => !p.pago && p.vencimento && p.vencimento < hoje);
+                  const stMes = abertaMes ? statusPrazo(abertaMes.vencimento, 'Atrasado') : { label: 'Pago', cls: 'text-emerald-400 bg-emerald-500/10' };
+                  return (
+                    <div key={`venda-${g.leadId}`}>
+                      <button type="button" onClick={() => setVendasAbertas(prev => { const n = new Set(prev); if (n.has(g.leadId)) n.delete(g.leadId); else n.add(g.leadId); return n; })}
+                        className="w-full text-left flex flex-col md:flex-row md:items-center justify-between gap-3 p-4 hover:bg-white/[0.02] transition-colors">
+                        <div className="min-w-0 flex items-start gap-2">
+                          <ChevronRight size={16} className={`text-slate-500 mt-0.5 shrink-0 transition-transform ${aberta ? 'rotate-90' : ''}`}/>
+                          <div className="min-w-0">
+                            <p className="font-black text-white uppercase truncate">{g.titulo}</p>
+                            <div className="flex items-center gap-2 mt-1 flex-wrap">
+                              {g.unidade && <span className="text-[9px] text-slate-500">{g.unidade}</span>}
+                              <span className="text-[9px] text-slate-400 font-bold">{qtdPagas} de {g.parcelas.length} parcelas pagas</span>
+                              <span className="text-[9px] text-slate-600">Recebido R$ {recebido.toLocaleString('pt-BR', { minimumFractionDigits: 0 })} de R$ {total.toLocaleString('pt-BR', { minimumFractionDigits: 0 })}</span>
+                              {atrasadas.length > 0 && <span className="text-[9px] font-black text-red-400">{atrasadas.length} em atraso</span>}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-3 shrink-0 pl-6 md:pl-0">
+                          <span className={`text-[9px] font-black uppercase px-2 py-1 rounded-full ${stMes.cls}`}>{stMes.label}</span>
+                          <div className="text-right">
+                            <p className="font-black text-white">R$ {valorMes.toLocaleString('pt-BR', { minimumFractionDigits: 0 })}</p>
+                            <p className="text-[9px] text-slate-500 font-bold uppercase">no mês</p>
+                          </div>
+                        </div>
+                      </button>
+                      {aberta && (
+                        <div className="bg-black/20 border-t border-white/5 divide-y divide-white/5">
+                          {g.parcelas.map(p => {
+                            const chaveSalvando = p.tipo === 'lancamento' ? String(p.lanc!.id) : `${g.leadId}:${p.chave}`;
+                            const ocupado = salvando === chaveSalvando;
+                            const chaveData = p.tipo === 'lancamento' ? p.lanc!.id : -(g.leadId * 1000 + g.parcelas.indexOf(p) + 1);
+                            const st = p.pago ? { label: 'Pago', cls: 'text-emerald-400 bg-emerald-500/10' } : statusPrazo(p.vencimento, 'Atrasado');
+                            const noMes = p.vencimento?.substring(0, 7) === mesEntradas;
+                            return (
+                              <div key={p.chave} className={`flex flex-col md:flex-row md:items-center justify-between gap-2 py-3 pr-4 pl-10 ${noMes ? 'bg-white/[0.02]' : ''}`}>
+                                <div className="min-w-0">
+                                  <p className={`text-xs font-black uppercase ${noMes ? 'text-white' : 'text-slate-300'}`}>{p.rotulo}</p>
+                                  <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+                                    <span className="text-[9px] text-slate-500">Vence: {p.vencimento ? new Date(p.vencimento + 'T00:00:00').toLocaleDateString('pt-BR') : '—'}</span>
+                                    {p.origem === 'asaas' && !p.pago && (
+                                      <span className="text-[9px] font-black bg-sky-500/10 text-sky-300 px-2 py-0.5 rounded uppercase" title="Quando o cliente pagar o boleto/Pix, a Asaas confirma e a baixa é automática">Boleto Asaas · baixa automática</span>
+                                    )}
+                                    {p.boletoUrl && <a href={p.boletoUrl} target="_blank" rel="noopener noreferrer" className="text-[9px] font-bold text-sky-400 underline">ver boleto</a>}
+                                    {p.pago && p.pagoEm && (
+                                      p.tipo === 'lancamento' && editandoDataPagoId === p.lanc!.id ? (
+                                        <span className="flex items-center gap-1">
+                                          <input type="date" autoFocus value={dataPagamentoPorLinha[p.lanc!.id] ?? p.pagoEm} onChange={e => setDataPagamentoPorLinha(prev => ({ ...prev, [p.lanc!.id]: e.target.value }))} className="bg-white/5 border border-white/10 rounded-lg px-1.5 py-0.5 text-white text-[9px] font-bold outline-none" />
+                                          <button onClick={() => corrigirDataPagamento(p.lanc!.id, dataPagamentoPorLinha[p.lanc!.id] ?? p.pagoEm!, 'entrada')} disabled={ocupado} className="text-[var(--cor-primaria)] hover:brightness-110"><CheckCircle2 size={12}/></button>
+                                          <button onClick={() => setEditandoDataPagoId(null)} className="text-slate-500 hover:text-white"><X size={12}/></button>
+                                        </span>
+                                      ) : (
+                                        <button disabled={p.tipo !== 'lancamento'} onClick={() => p.tipo === 'lancamento' && setEditandoDataPagoId(p.lanc!.id)} title={p.tipo === 'lancamento' ? 'Corrigir data de recebimento' : undefined} className="text-[9px] font-black bg-[rgb(var(--cor-primaria-rgb)/10%)] text-[var(--cor-primaria)] border border-[rgb(var(--cor-primaria-rgb)/30%)] px-2 py-0.5 rounded enabled:hover:brightness-110">
+                                          Recebido em {new Date(p.pagoEm + 'T00:00:00').toLocaleDateString('pt-BR')}{p.pagoPelaAsaas ? ' · Asaas' : p.vendaInteira ? ' · baixa da venda inteira' : ''}
+                                        </button>
+                                      )
+                                    )}
+                                  </div>
+                                </div>
+                                <div className="flex items-center gap-2 shrink-0">
+                                  <span className={`text-[9px] font-black uppercase px-2 py-1 rounded-full ${st.cls}`}>{st.label}</span>
+                                  <span className="font-black text-white text-sm w-24 text-right">R$ {p.valor.toLocaleString('pt-BR', { minimumFractionDigits: 0 })}</span>
+                                  {p.pago ? (
+                                    p.pagoPelaAsaas ? (
+                                      <span className="text-[9px] font-black text-slate-500 uppercase px-3 py-1.5 w-[84px] text-center">Automático</span>
+                                    ) : (
+                                      <button
+                                        onClick={() => p.tipo === 'lancamento' || p.vendaInteira ? estornarEntradaPaga(p.lanc!.id) : marcarParcelaPlano(g, p, null)}
+                                        disabled={ocupado}
+                                        title={p.vendaInteira ? 'Desfaz a baixa da venda inteira' : undefined}
+                                        className="bg-white/5 hover:bg-white/10 text-slate-400 px-3 py-1.5 rounded-xl text-[9px] font-black uppercase flex items-center gap-1">
+                                        {ocupado ? <Loader2 size={10} className="animate-spin"/> : <X size={10}/>} Estornar
+                                      </button>
+                                    )
+                                  ) : (
+                                    <>
+                                      <input type="date" value={dataPagamentoPorLinha[chaveData] ?? hoje} onChange={e => setDataPagamentoPorLinha(prev => ({ ...prev, [chaveData]: e.target.value }))} className="bg-white/5 border border-white/10 rounded-lg px-2 py-1.5 text-white text-[10px] font-bold outline-none" />
+                                      <button
+                                        onClick={() => { const dt = dataPagamentoPorLinha[chaveData] ?? hoje; if (p.tipo === 'lancamento') marcarEntradaPaga(p.lanc!.id, dt); else marcarParcelaPlano(g, p, dt); }}
+                                        disabled={ocupado}
+                                        title={p.origem === 'asaas' ? 'Cliente pagou fora do boleto (Pix direto, dinheiro…). Cancele o boleto na Asaas pra ele não pagar duas vezes.' : undefined}
+                                        className="bg-[rgb(var(--cor-primaria-rgb)/10%)] hover:bg-[rgb(var(--cor-primaria-rgb)/20%)] border border-[rgb(var(--cor-primaria-rgb)/30%)] text-[var(--cor-primaria)] px-3 py-1.5 rounded-xl text-[9px] font-black uppercase flex items-center gap-1">
+                                        {ocupado ? <Loader2 size={10} className="animate-spin"/> : <CheckCircle2 size={10}/>} {p.origem === 'asaas' ? 'Recebido por fora' : 'Marcar Recebida'}
+                                      </button>
+                                    </>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })}
+                          <div className="py-2 pr-4 pl-10 flex justify-end">
+                            <button onClick={() => abrirDetalhePagamento(g.lancPrincipal)} className="text-[9px] font-black uppercase text-slate-500 hover:text-white">Ver boletos e detalhes da venda</button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
                 {entradasDoMes.map(d => (
                   <div key={d.id} className="flex flex-col md:flex-row md:items-center justify-between gap-3 p-4 hover:bg-white/[0.02] transition-colors">
                     <div className="min-w-0">

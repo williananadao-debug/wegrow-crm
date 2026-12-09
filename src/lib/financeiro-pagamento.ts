@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { planoPagamento } from '@/lib/planoPagamento';
 
 // Compartilhado entre o webhook da Asaas (financeiro/webhook, reage a evento automático) e a
 // verificação manual (financeiro/cobranca?verificar, botão "Verificar status" na tela de
@@ -18,7 +19,7 @@ export async function confirmarPagamentoCobranca(
 ): Promise<{ ok: true; jaEstavaPago: boolean } | { ok: false; erro: string }> {
   const { data: lead, error: leadErr } = await supabaseAdmin
     .from('leads')
-    .select('id, valor_total, cobrancas_manuais')
+    .select('id, valor_total, cobrancas_manuais, parcelas_pagas, valor_entrada, parcelas_detalhe, parcelas, vencimento, vencimentos_datas')
     .eq('id', leadId)
     .single();
   if (leadErr || !lead) return { ok: false, erro: 'Venda não encontrada.' };
@@ -41,7 +42,12 @@ export async function confirmarPagamentoCobranca(
     .reduce((s: number, c: any) => s + (Number(c.valor) || 0), 0);
   const valorTotal = Number(lead.valor_total) || 0;
 
-  if (valorTotal > 0 && totalPago >= valorTotal - 0.01) {
+  // Também fecha quando o plano da venda inteiro está pago — boletos pagos na Asaas + parcelas
+  // marcadas à mão em Contas a Receber (ex.: entrada por Pix direto, saldo na entrega).
+  const plano = planoPagamento({ ...lead, cobrancas_manuais: cobrancasAtualizadas });
+  const planoQuitado = plano.length > 0 && plano.every(p => p.pago);
+
+  if ((valorTotal > 0 && totalPago >= valorTotal - 0.01) || planoQuitado) {
     const leadRef = `LD-${String(lead.id).padStart(4, '0')}`;
     const { data: porLeadId } = await supabaseAdmin
       .from('lancamentos').select('id').eq('lead_id', lead.id).eq('status', 'pendente');

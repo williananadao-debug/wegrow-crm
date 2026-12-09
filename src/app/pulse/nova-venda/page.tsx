@@ -1451,7 +1451,9 @@ function PulseNovaVendaContent() {
             {/* Portal do Cliente */}
             {portalClienteAtivo && v.status === 'ganho' && (() => {
               const plano = planoPagamento(v);
-              const manual = plano.length > 0 && plano[0].origem === 'contrato';
+              // Lista marcável sempre que houver parcela que a equipe pode dar baixa (sem boleto,
+              // ou boleto pago por fora); o que a Asaas confirmou fica travado.
+              const manual = plano.some(x => !x.pagoPelaAsaas);
               return (
                 <div>
                   <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2 flex items-center gap-1.5"><Globe size={11} /> Portal do Cliente</p>
@@ -1471,8 +1473,8 @@ function PulseNovaVendaContent() {
                         <p className="text-[10px] text-slate-500">Marque o que o cliente já pagou — aparece pra ele no portal.</p>
                         {plano.map(x => (
                           <label key={x.chave} className="flex items-center gap-2 text-xs cursor-pointer">
-                            <input type="checkbox" checked={x.pago} disabled={salvandoParcela !== null} onChange={e => alternarParcelaPaga(v, x.chave, e.target.checked)} className="accent-emerald-500" />
-                            <span className={x.pago ? 'text-emerald-400' : 'text-slate-300'}>{x.rotulo}{x.vencimento ? ` · ${new Date(x.vencimento + 'T00:00:00').toLocaleDateString('pt-BR')}` : ''}</span>
+                            <input type="checkbox" checked={x.pago} disabled={salvandoParcela !== null || Boolean(x.pagoPelaAsaas)} onChange={e => alternarParcelaPaga(v, x.chave, e.target.checked)} className="accent-emerald-500" />
+                            <span className={x.pago ? 'text-emerald-400' : 'text-slate-300'}>{x.rotulo}{x.vencimento ? ` · ${new Date(x.vencimento + 'T00:00:00').toLocaleDateString('pt-BR')}` : ''}{x.origem === 'asaas' ? (x.pagoPelaAsaas ? ' · Asaas' : ' · boleto') : ''}</span>
                             <span className="ml-auto text-white font-bold">R$ {x.valor.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</span>
                             {salvandoParcela === x.chave && <Loader2 size={11} className="animate-spin text-slate-400" />}
                           </label>

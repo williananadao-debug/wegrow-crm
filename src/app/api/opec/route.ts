@@ -23,7 +23,7 @@ export async function GET(request: Request) {
     const numeroContrato = searchParams.get('numero_contrato'); 
     
     const codigoEmissora = searchParams.get('codigo_emissora');
-    const pagina = Number(searchParams.get('pagina')) || 1; // modo ganho: 500 contratos por página
+    const pagina = Number(searchParams.get('pagina')) || 1; // 500 contratos por página (ganho e por etapa)
 
     // codigo_emissora é obrigatório — sem ele não entregamos dados de nenhum tenant
     const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

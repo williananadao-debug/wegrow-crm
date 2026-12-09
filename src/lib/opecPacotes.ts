@@ -7,7 +7,7 @@ import { gerarJsonOpec } from '@/lib/opecIntegration';
 export type FiltrosOpec = {
   codigoEmissora: string; status?: string; dataInicial?: string | null; dataFinal?: string | null;
   idJob?: string | null; numeroContrato?: string | null;
-  /** Modo ganho: página de POR_PAGINA_GANHO contratos (1 = os mais recentes). */
+  /** Página de POR_PAGINA_GANHO (500) contratos, no modo ganho e por etapa (1 = os mais recentes). */
   pagina?: number | null;
 };
 
@@ -80,9 +80,14 @@ export async function montarPacotesOpec(supabaseAdmin: SupabaseClient, f: Filtro
             if (dataFinal) query = query.lte('created_at', `${dataFinal}T23:59:59`);
         }
 
-        const { data: jobsBuscados } = await query
-            .order('created_at', { ascending: false })
-            .limit(modoGanho ? 1000 : 100);
+        // Por etapa (ex.: status=entregue) também pagina de 500 em 500 (?pagina=2...): era fixo em 100
+        // e a OPEC recebia só os 100 mais recentes do período (relato do Moriel, 07/12/2026).
+        const porEtapa = !modoGanho && !numeroContrato && !idJob;
+        const pagEtapa = Math.max(1, Math.floor(Number(f.pagina) || 1));
+        const ordenada = query.order('created_at', { ascending: false }).order('id', { ascending: false });
+        const { data: jobsBuscados } = await (porEtapa
+            ? ordenada.range((pagEtapa - 1) * POR_PAGINA_GANHO, pagEtapa * POR_PAGINA_GANHO - 1)
+            : ordenada.limit(modoGanho ? 1000 : 100));
 
         let jobsProntos: any[] = jobsBuscados || [];
         // No modo ganho cada contrato vira 1 pacote: o job dele (o mais recente com a Ref) ou um

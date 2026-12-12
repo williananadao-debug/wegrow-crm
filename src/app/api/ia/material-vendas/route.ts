@@ -36,12 +36,15 @@ export async function GET(req: NextRequest) {
       .eq('id', empresaId)
       .single();
 
-    const { data: servicos } = await supabaseAdmin
+    const { data: servicosTodos } = await supabaseAdmin
       .from('servicos')
       .select('nome, preco, tipo, imagem_url, produto_pai_id')
       .eq('empresa_id', empresaId)
       .order('nome', { ascending: true });
 
+    // Catálogo de VENDA: matéria-prima e uso e consumo são insumos internos (chapa, disco de
+    // corte, EPI) — não entram no material que vai pro cliente.
+    const servicos = (servicosTodos || []).filter((s: any) => !['Matéria-prima', 'Nota Fiscal', 'Uso e Consumo'].includes(s.tipo));
     if (!servicos || servicos.length === 0) {
       return NextResponse.json({ error: 'Nenhum produto cadastrado ainda.' }, { status: 400 });
     }

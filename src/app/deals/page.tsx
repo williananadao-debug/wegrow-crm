@@ -6,7 +6,7 @@ import {
   Sparkles, Crosshair, Calendar, CalendarDays, AlertTriangle,
   Building2, FileText, Hash, CheckCircle2, WifiOff, RefreshCcw,
   Info, Lock, Megaphone, Smartphone, Headphones, ArrowLeft, Package, Newspaper, Filter, Clock,
-  Mail, Send, Loader2, PenLine, Link, ExternalLink, Wallet, Scissors, Search
+  Mail, Send, Loader2, PenLine, Link, ExternalLink, Wallet, Scissors, Search, XCircle
 } from 'lucide-react';
 import { diaReferenciaLead } from '@/lib/dataFechamento';
 import { supabase } from '@/lib/supabase';
@@ -2564,6 +2564,14 @@ export default function DealsPage() {
                             <p className="text-amber-200/80 text-xs flex-1 min-w-[180px]">Cliente pediu menos meses do que fechou? Encurte o contrato sem mexer na meta dos meses já pagos.</p>
                             <button type="button" onClick={() => setEncurtando(true)} className="flex items-center gap-1.5 bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest">
                                 <Scissors size={12}/> Encurtar contrato
+                            </button>
+                        </div>
+                    )}
+                    {isDirector && leadEmEdicao?.status === 'ganho' && (
+                        <div className="bg-red-500/5 border border-red-500/20 rounded-2xl p-3 flex items-center gap-3 flex-wrap">
+                            <p className="text-red-200/80 text-xs flex-1 min-w-[180px]">A venda não aconteceu ou foi cancelada? Mova para Perdido (só o diretor). Pede o motivo da perda.</p>
+                            <button type="button" onClick={() => { const id = leadEmEdicao.id; setIsModalOpen(false); mudarEtapa(id, 5, 'perdido'); }} className="flex items-center gap-1.5 bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 text-red-300 px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest">
+                                <XCircle size={12}/> Mover para Perdido
                             </button>
                         </div>
                     )}

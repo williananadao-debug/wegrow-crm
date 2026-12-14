@@ -5,8 +5,7 @@ import { useAuth } from '@/lib/contexts/AuthContext';
 import {
   Handshake, Radio, Wallet, Users, Plus, Search, LogIn, KeyRound, Loader2, X, Copy, Check,
   AlertTriangle, Clock, RefreshCw, MessageCircle, ShieldAlert, Activity, TrendingUp, Sparkles,
-  ExternalLink, Headphones, GraduationCap, Rocket, CircleDollarSign,
-} from 'lucide-react';
+  ExternalLink, Headphones, GraduationCap, Rocket, CircleDollarSign, LifeBuoy } from 'lucide-react';
 import { SkeletonPage } from '@/components/Skeleton';
 
 type Parceiro = { id: string; nome: string; logo_url: string | null; comissao_pct: number; recebe_split?: boolean };
@@ -255,6 +254,10 @@ export default function PortalParceiroPage() {
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
+            <a href={parceiroIdPreview ? '/admin/chamados' : '/parceiro/chamados'}
+              className="px-4 py-3 bg-white/5 hover:bg-white/10 border border-white/10 rounded-2xl text-slate-300 hover:text-white text-xs font-black uppercase tracking-widest flex items-center gap-2 transition-colors">
+              <LifeBuoy size={15}/> Chamados
+            </a>
             <button onClick={carregar} title="Atualizar" className="p-3 bg-white/5 hover:bg-white/10 border border-white/10 rounded-2xl text-slate-400 hover:text-white transition-colors">
               <RefreshCw size={16} className={loading ? 'animate-spin' : ''}/>
             </button>

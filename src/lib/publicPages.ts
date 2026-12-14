@@ -42,6 +42,7 @@ export function ehCargoRestrito(cargo: string | null | undefined): boolean {
 
 export function cargoPodeAcessar(cargo: string | null | undefined, pathname: string): boolean {
   if (!ehCargoRestrito(cargo)) return true;
+  if (pathname === '/ajuda') return true; // abrir chamado vale para qualquer cargo
   return ROTAS_CARGO_RESTRITO[cargo!].some(p => pathname === p || pathname.startsWith(p + '/'));
 }
 

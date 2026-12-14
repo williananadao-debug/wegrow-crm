@@ -6,6 +6,7 @@ import { useAuth } from '@/lib/contexts/AuthContext';
 import { ehCargoRestrito } from '@/lib/publicPages';
 import { Calendar, Search } from 'lucide-react';
 import NotificationBell from '@/components/NotificationBell';
+import BotaoAjuda from '@/components/chamados/BotaoAjuda';
 import { ChipMarca } from '@/components/SeloMarca';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -27,6 +28,7 @@ export default function Topbar() {
     if (path.includes('/goals')) return 'Metas & Performance';
     if (path.includes('/settings')) return 'Configurações';
     if (path.includes('/profile')) return 'Meu Perfil';
+    if (path.startsWith('/ajuda')) return 'Central de Ajuda';
     return 'Visão Geral';
   };
 
@@ -60,6 +62,7 @@ export default function Topbar() {
           <span className="text-[10px] font-bold uppercase tracking-widest">Buscar</span>
           <kbd className="text-[9px] font-black bg-white/10 px-1.5 py-0.5 rounded border border-white/10">Ctrl K</kbd>
         </button>}
+        <BotaoAjuda />
         <ThemeToggle />
         <div className="flex items-center justify-center w-10 h-10 rounded-full hover:bg-white/5 transition-colors cursor-pointer">
             <NotificationBell />

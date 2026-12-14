@@ -2,13 +2,14 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/lib/contexts/AuthContext';
-import { LayoutDashboard, Target, Wallet, BarChart2, Handshake, Sparkles, Radio, Receipt, Repeat } from 'lucide-react';
+import { LayoutDashboard, Target, Wallet, BarChart2, Handshake, Sparkles, Radio, Receipt, Repeat, LifeBuoy } from 'lucide-react';
 
 const ADMIN_EMAILS = (process.env.NEXT_PUBLIC_ADMIN_EMAILS || '').split(',').map(e => e.trim());
 
 const ITENS = [
   { href: '/admin', label: 'Visão geral', icon: LayoutDashboard },
   { href: '/admin/prospeccao', label: 'Prospecção', icon: Target },
+  { href: '/admin/chamados', label: 'Chamados', icon: LifeBuoy },
   { href: '/admin/financeiro', label: 'Financeiro', icon: Wallet },
   { href: '/admin/cobranca', label: 'Cobrança', icon: Repeat },
   { href: '/admin/notas-fiscais', label: 'Notas fiscais', icon: Receipt },

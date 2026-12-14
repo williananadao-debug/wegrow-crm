@@ -814,6 +814,12 @@ export default function DealsPage() {
       return;
     }
     const lead = leads.find(l => l.id === id);
+    // Venda fechada só sai de Ganho (pra Perdido ou de volta pro funil) pela mão do diretor —
+    // mesma regra da exclusão de lead ganho. Cobre arrastar, botões do card e "Perdido".
+    if (lead?.status === 'ganho' && novoStatus !== 'ganho' && !isDirector) {
+        alert('Esta oportunidade já está em Ganho (venda fechada). Só o diretor pode movê-la para Perdido ou de volta para o funil.');
+        return;
+    }
     if (novoStatus === 'ganho' || novaEtapa === 4) {
         if (lead?.status_aprovacao === 'pendente') return alert("⚠️ NEGÓCIO BLOQUEADO: Aguardando aprovação.");
         if (lead?.status_aprovacao === 'recusado') return alert("❌ O desconto foi RECUSADO. Ajuste antes de dar o Ganho.");
@@ -912,7 +918,7 @@ export default function DealsPage() {
             setShowToast(true);
         }
     }
-  }, [leads, editingLeadId, fazerCheckin, criarJobDeProducao, gerarCobrancaFinanceira, empresa?.modulos?.pulse, empresa?.modulos?.portal_cliente, perfil?.empresa_id, user?.id]);
+  }, [leads, isDirector, editingLeadId, fazerCheckin, criarJobDeProducao, gerarCobrancaFinanceira, empresa?.modulos?.pulse, empresa?.modulos?.portal_cliente, perfil?.empresa_id, user?.id]);
 
   const confirmarPerda = useCallback(async () => {
     if (!motivoPerda.trim() || motivoPerda.length < 5) return alert("Por favor, detalhe o motivo da perda. Precisamos dessa informação para melhorar as vendas.");

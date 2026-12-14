@@ -2,6 +2,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { dataReferenciaLead, inicioMesIso } from '@/lib/dataFechamento';
 import { valorVenda, buscarAjustesVenda } from '@/lib/vendasAjustes';
+import { paginarSupabase } from '@/lib/paginarSupabase';
 import { globalSomaVendedores, buscarMetaGlobalSomada } from '@/lib/metasGlobal';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/contexts/AuthContext';
@@ -145,20 +146,27 @@ export default function GoalsPage() {
       setMetaAno(metaAnualSalva > 0 ? metaAnualSalva : somaMeses);
       setMetasMensais(metasMensaisData);
 
-      let vendasQuery = supabase.from('leads')
-        .select('valor_total, valor_fechado, fechado_em, created_at')
-        .eq('status', 'ganho')
-        // Venda conta no mês em que foi GANHA (fechado_em), não no que o lead foi criado.
-        .gte('fechado_em', inicioMesIso(anoFiltro, 1))
-        .lt('fechado_em', inicioMesIso(anoFiltro + 1, 1));
-
-      // fechado_por é quem realmente fechou (carimbado 1x, nunca muda depois); user_id é
-      // "responsável atual" e pode ter sido reatribuído depois do fechamento. Pra leads
-      // antigos sem fechado_por (antes dessa coluna existir), cai pro user_id de antes.
-      if (targetUser) vendasQuery = vendasQuery.or(`fechado_por.eq.${targetUser},and(fechado_por.is.null,user_id.eq.${targetUser})`);
+      // Paginado: o Supabase corta cada consulta em 1000 linhas, e a Demais FM passa de 1400
+      // vendas no ano — sem isso o Realizado dos meses ficava faltando venda (diferente do
+      // painel, que soma no banco). Mesmo recorte do painel: só a empresa, sem lead apagado.
+      const vendasQuery = () => {
+        let q = supabase.from('leads')
+          .select('id, valor_total, valor_fechado, fechado_em, created_at')
+          .eq('status', 'ganho')
+          .is('deleted_at', null)
+          // Venda conta no mês em que foi GANHA (fechado_em), não no que o lead foi criado.
+          .gte('fechado_em', inicioMesIso(anoFiltro, 1))
+          .lt('fechado_em', inicioMesIso(anoFiltro + 1, 1));
+        if (perfil?.empresa_id) q = q.eq('empresa_id', perfil.empresa_id);
+        // fechado_por é quem realmente fechou (carimbado 1x, nunca muda depois); user_id é
+        // "responsável atual" e pode ter sido reatribuído depois do fechamento. Pra leads
+        // antigos sem fechado_por (antes dessa coluna existir), cai pro user_id de antes.
+        if (targetUser) q = q.or(`fechado_por.eq.${targetUser},and(fechado_por.is.null,user_id.eq.${targetUser})`);
+        return q.order('id');
+      };
 
       const [{ data: vendas }, ajustes] = await Promise.all([
-        vendasQuery,
+        paginarSupabase(vendasQuery),
         perfil?.empresa_id
           ? buscarAjustesVenda(supabase, perfil.empresa_id, inicioMesIso(anoFiltro, 1), inicioMesIso(anoFiltro + 1, 1), { vendedorId: targetUser })
           : Promise.resolve([]),
@@ -195,10 +203,10 @@ export default function GoalsPage() {
 
     const [{ data: metasData }, { data: vendasData }, ajustes] = await Promise.all([
       supabase.from('metas').select('user_id, valor_objetivo').eq('ano', ano).eq('mes', mes).eq('empresa_id', perfil.empresa_id),
-      supabase.from('leads').select('user_id, fechado_por, valor_total, valor_fechado').eq('status', 'ganho').eq('empresa_id', perfil.empresa_id)
+      paginarSupabase(() => supabase.from('leads').select('id, user_id, fechado_por, valor_total, valor_fechado').eq('status', 'ganho').eq('empresa_id', perfil.empresa_id)
+        .is('deleted_at', null)
         .gte('fechado_em', inicioMesIso(ano, mes))
-        .lt('fechado_em', inicioMesIso(ano, mes + 1))
-        .limit(2000),
+        .lt('fechado_em', inicioMesIso(ano, mes + 1)).order('id')),
       buscarAjustesVenda(supabase, perfil.empresa_id, inicioMesIso(ano, mes), inicioMesIso(ano, mes + 1)),
     ]);
 
@@ -288,9 +296,9 @@ export default function GoalsPage() {
         supabase.from('metas').select('mes, valor_objetivo')
           .eq('empresa_id', perfil.empresa_id).eq('tipo', 'unidade')
           .eq('unidade', unidadeSelecionadaMeta).eq('ano', anoFiltro),
-        supabase.from('leads').select('valor_total, valor_fechado, fechado_em, created_at')
-          .eq('status', 'ganho').eq('empresa_id', perfil.empresa_id).eq('unidade', unidadeSelecionadaMeta)
-          .gte('fechado_em', inicioMesIso(anoFiltro, 1)).lt('fechado_em', inicioMesIso(anoFiltro + 1, 1)),
+        paginarSupabase(() => supabase.from('leads').select('id, valor_total, valor_fechado, fechado_em, created_at')
+          .eq('status', 'ganho').eq('empresa_id', perfil.empresa_id).eq('unidade', unidadeSelecionadaMeta).is('deleted_at', null)
+          .gte('fechado_em', inicioMesIso(anoFiltro, 1)).lt('fechado_em', inicioMesIso(anoFiltro + 1, 1)).order('id')),
         buscarAjustesVenda(supabase, perfil.empresa_id, inicioMesIso(anoFiltro, 1), inicioMesIso(anoFiltro + 1, 1), { unidade: unidadeSelecionadaMeta }),
       ]);
 

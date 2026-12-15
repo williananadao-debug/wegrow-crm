@@ -626,7 +626,7 @@ export default function GoalsPage() {
                     <span className={`w-10 h-10 rounded-xl flex items-center justify-center text-xs font-black uppercase ${active ? 'bg-blue-600 text-white' : 'bg-white/5 text-slate-400'}`}>
                       {new Date(0, mes - 1).toLocaleString('pt-BR', { month: 'short' })}
                     </span>
-                    {mPerc >= 100 && <div className="bg-[rgb(var(--cor-primaria-rgb)/20%)] text-[var(--cor-primaria)] text-[8px] font-black px-2 py-1 rounded-full uppercase">Meta Batida 🏆</div>}
+                    {mPerc >= 100 && <div className="self-center inline-flex items-center gap-1 whitespace-nowrap bg-[rgb(var(--cor-primaria-rgb)/15%)] border border-[rgb(var(--cor-primaria-rgb)/30%)] text-[var(--cor-primaria)] text-[10px] leading-none font-black tracking-wider px-2.5 py-1.5 rounded-full uppercase">Meta batida <span aria-hidden>🏆</span></div>}
                   </div>
 
                   <div className="space-y-4">
@@ -739,7 +739,7 @@ export default function GoalsPage() {
                     <span className={`w-10 h-10 rounded-xl flex items-center justify-center text-xs font-black uppercase ${active ? 'bg-orange-600 text-white' : 'bg-white/5 text-slate-400'}`}>
                       {new Date(0, mes - 1).toLocaleString('pt-BR', { month: 'short' })}
                     </span>
-                    {mPerc >= 100 && <div className="bg-[rgb(var(--cor-primaria-rgb)/20%)] text-[var(--cor-primaria)] text-[8px] font-black px-2 py-1 rounded-full uppercase">Meta Batida 🏆</div>}
+                    {mPerc >= 100 && <div className="self-center inline-flex items-center gap-1 whitespace-nowrap bg-[rgb(var(--cor-primaria-rgb)/15%)] border border-[rgb(var(--cor-primaria-rgb)/30%)] text-[var(--cor-primaria)] text-[10px] leading-none font-black tracking-wider px-2.5 py-1.5 rounded-full uppercase">Meta batida <span aria-hidden>🏆</span></div>}
                   </div>
 
                   <div className="space-y-4">

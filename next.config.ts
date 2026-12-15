@@ -52,6 +52,23 @@ const nextConfig = {
   },
   // Endereço próprio do painel da apuração: qualquer domínio que comece com apuracao,
   // eleicao ou eleicoes (ex: apuracao-demaisfm.vercel.app, apontado pra este projeto) abre em /eleicao.
+  // Cabeçalhos de segurança (auditoria 15/12/2026). Sem CSP completa por enquanto: o app
+  // carrega Supabase, mapas, Sentry e Vercel de vários domínios — exige mapeamento à parte.
+  async headers() {
+    return [
+      {
+        source: '/:path*',
+        headers: [
+          { key: 'X-Frame-Options', value: 'SAMEORIGIN' }, // ninguém embute o app em iframe (clickjacking)
+          { key: 'Content-Security-Policy', value: "frame-ancestors 'self'" },
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+          // Câmera (leitor de código), microfone (áudio OPEC) e localização (check-in) só no próprio site.
+          { key: 'Permissions-Policy', value: 'camera=(self), microphone=(self), geolocation=(self), payment=(), usb=()' },
+        ],
+      },
+    ];
+  },
   async rewrites() {
     return {
       beforeFiles: [

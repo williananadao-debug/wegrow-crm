@@ -3,6 +3,21 @@ import { dbAdmin, enviarLinkAcesso, portalAtivo, urlBase } from '@/lib/portal-cl
 
 export const dynamic = 'force-dynamic';
 
+// Limite por IP contra varredura de e-mails: 10 pedidos a cada 15 min (memória da instância,
+// melhor esforço). O limite por e-mail já fica em enviarLinkAcesso (MAX_LINKS_POR_HORA).
+// Estourou: mesma resposta, sem enviar nada.
+const JANELA_MS = 15 * 60_000, MAX_POR_IP = 10;
+const pedidosPorIp = new Map<string, number[]>();
+function ipEstourou(req: Request) {
+  const ip = (req.headers.get('x-forwarded-for') || '').split(',')[0].trim() || 'desconhecido';
+  const agora = Date.now();
+  const recentes = (pedidosPorIp.get(ip) || []).filter(t => agora - t < JANELA_MS);
+  recentes.push(agora);
+  pedidosPorIp.set(ip, recentes);
+  if (pedidosPorIp.size > 5000) pedidosPorIp.clear();
+  return recentes.length > MAX_POR_IP;
+}
+
 // Cliente digita o e-mail na tela do portal → se for de um cliente com venda fechada numa
 // empresa com o portal ligado, manda o link de acesso. A resposta é SEMPRE a mesma (exista
 // ou não o e-mail), pra ninguém usar essa tela pra descobrir quem é cliente de quem.
@@ -13,6 +28,8 @@ export async function POST(req: Request) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200) {
     return NextResponse.json({ ok: false, erro: 'Informe um e-mail válido.' }, { status: 400 });
   }
+
+  if (ipEstourou(req)) return resposta;
 
   const db = dbAdmin();
   // ilike sem curinga = comparação sem diferenciar maiúscula; escapa % e _ do próprio e-mail.

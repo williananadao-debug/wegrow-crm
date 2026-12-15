@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { confirmarPagamentoCobranca } from '@/lib/financeiro-pagamento';
+import { asaas, STATUS_ASAAS_PAGOS } from '@/lib/asaas';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,12 +30,30 @@ export async function POST(request: Request) {
         { auth: { persistSession: false } }
     );
 
-    // paymentDate/confirmedDate vêm da própria Asaas (data real da confirmação); hoje só é
-    // fallback caso o payload não traga nenhum dos dois.
-    const dataPagamento = payment?.paymentDate || payment?.confirmedDate || new Date().toISOString().substring(0, 10);
+    // Segurança: o corpo do webhook não é confiável (qualquer um pode chamar esta URL).
+    // Confirma na própria Asaas, com a chave da empresa dona da venda, que o pagamento
+    // existe, está pago e pertence a esta venda — só então dá baixa.
+    const { data: lead } = await supabaseAdmin.from('leads').select('id, empresa_id').eq('id', leadId).maybeSingle();
+    if (!lead) return NextResponse.json({ ok: true, skipped: true });
+    const { data: integracao } = await supabaseAdmin.from('financeiro_integracoes')
+        .select('asaas_api_key, ambiente').eq('empresa_id', lead.empresa_id).maybeSingle();
+    if (!integracao?.asaas_api_key) return NextResponse.json({ ok: true, skipped: true });
 
-    // Mantido por compatibilidade — algum relatório antigo pode ler esse campo direto do
-    // lead pra "data em que a venda foi paga". Não faz mal manter, mesmo com o resto abaixo.
+    let pagamento: any;
+    try {
+        pagamento = await asaas(integracao.asaas_api_key, integracao.ambiente, 'GET', `/payments/${encodeURIComponent(String(asaasPaymentId))}`);
+    } catch (err: any) {
+        console.error('[financeiro/webhook] consulta Asaas falhou', err?.message);
+        return NextResponse.json({ ok: false }, { status: 502 }); // Asaas reenvia depois
+    }
+    if (!pagamento || String(pagamento.externalReference) !== String(leadId) || !STATUS_ASAAS_PAGOS.includes(pagamento.status)) {
+        console.warn(`[financeiro/webhook] ignorado: pagamento ${asaasPaymentId} não confere com a Asaas (lead ${leadId}).`);
+        return NextResponse.json({ ok: true, skipped: true });
+    }
+
+    const dataPagamento = pagamento.paymentDate || pagamento.confirmedDate || new Date().toISOString().substring(0, 10);
+
+    // Mantido por compatibilidade — algum relatório antigo pode ler esse campo direto do lead.
     await supabaseAdmin.from('leads').update({ data_pagamento: dataPagamento }).eq('id', leadId);
 
     const resultado = await confirmarPagamentoCobranca(supabaseAdmin, leadId, asaasPaymentId, dataPagamento);

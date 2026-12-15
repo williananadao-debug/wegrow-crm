@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { esc } from '@/lib/escaparHtml';
 import { createClient } from '@supabase/supabase-js';
 
 export const dynamic = 'force-dynamic';
@@ -96,13 +97,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
             method: 'POST',
             headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
             body: JSON.stringify({
-                from: `${portal.nome_portal} <portal@wegrow.app.br>`,
+                from: `${esc(portal.nome_portal)} <portal@wegrow.app.br>`,
                 to: [email],
                 subject: `✅ Cadastro recebido — ${empresa}`,
                 html: `<div style="font-family:sans-serif;background:#0B1120;color:#fff;padding:40px;border-radius:16px;max-width:500px;margin:0 auto">
                     <div style="width:44px;height:44px;background:${cor};border-radius:10px;font-weight:900;font-size:16px;color:#0B1120;display:flex;align-items:center;justify-content:center;margin-bottom:16px">${logo}</div>
                     <h1 style="color:${cor};font-size:22px;margin-bottom:8px">Cadastro Recebido!</h1>
-                    <p style="color:#94a3b8;margin-bottom:24px">Olá <strong style="color:#fff">${empresa}</strong>, recebemos seu cadastro. Nossa equipe entrará em contato em breve.</p>
+                    <p style="color:#94a3b8;margin-bottom:24px">Olá <strong style="color:#fff">${esc(empresa)}</strong>, recebemos seu cadastro. Nossa equipe entrará em contato em breve.</p>
                     <div style="background:#0F172A;border:1px solid #1e293b;border-radius:12px;padding:20px;margin-bottom:24px">
                         <p style="color:#64748b;font-size:12px;text-transform:uppercase;margin:0 0 4px">Protocolo</p>
                         <p style="color:${cor};font-size:24px;font-weight:900;margin:0">#${String(leadId).padStart(6, '0')}</p>
@@ -116,16 +117,16 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
             method: 'POST',
             headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
             body: JSON.stringify({
-                from: `${portal.nome_portal} <portal@wegrow.app.br>`,
+                from: `${esc(portal.nome_portal)} <portal@wegrow.app.br>`,
                 to: [portal.alert_email],
                 subject: `🔔 Novo cadastro no portal — ${empresa}`,
                 html: `<div style="font-family:sans-serif;background:#0B1120;color:#fff;padding:40px;border-radius:16px;max-width:500px;margin:0 auto">
                     <h1 style="color:${cor};font-size:22px;margin-bottom:8px">Novo Cadastro!</h1>
-                    <p style="color:#94a3b8;margin-bottom:24px">Novo cadastro recebido pelo ${portal.nome_portal}.</p>
+                    <p style="color:#94a3b8;margin-bottom:24px">Novo cadastro recebido pelo ${esc(portal.nome_portal)}.</p>
                     <table style="width:100%;border-collapse:collapse;margin-bottom:24px">${[
                         ['Empresa', empresa], ['Responsável', responsavel || '—'], ['WhatsApp', telefone],
                         ['E-mail', email || '—'], ['CNPJ', cnpj || '—'], ['Segmento', segmento || '—'], ['Tipo', tipoCadastro || '—'],
-                    ].map(([k, v]) => `<tr><td style="color:#64748b;font-size:11px;text-transform:uppercase;padding:6px 0 2px">${k}</td></tr><tr><td style="color:#fff;font-weight:700;padding:0 0 6px;border-bottom:1px solid #1e293b">${v}</td></tr>`).join('')}</table>
+                    ].map(([k, v]) => `<tr><td style="color:#64748b;font-size:11px;text-transform:uppercase;padding:6px 0 2px">${esc(k)}</td></tr><tr><td style="color:#fff;font-weight:700;padding:0 0 6px;border-bottom:1px solid #1e293b">${esc(v)}</td></tr>`).join('')}</table>
                     <a href="${base}/deals" style="display:inline-block;background:${cor};color:#0B1120;padding:12px 24px;border-radius:10px;font-weight:900;text-decoration:none;font-size:13px;text-transform:uppercase">Ver no CRM</a>
                     <p style="color:#475569;font-size:11px;margin-top:24px">Protocolo #${String(leadId).padStart(6, '0')}</p>
                 </div>`,

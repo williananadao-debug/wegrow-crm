@@ -1,4 +1,5 @@
 "use client";
+import { esc } from '@/lib/escaparHtml';
 import { useState, useEffect, useRef, useMemo } from 'react';
 import Link from 'next/link';
 import { Loader2, Activity, ArrowLeft, ScanLine, CheckCircle2, XCircle, PackageMinus, Minus, Plus, Trash2, Printer, Undo2, Zap, ClipboardList, Volume2, VolumeX, Camera, X } from 'lucide-react';
@@ -297,10 +298,10 @@ export default function SaidaRapidaPage() {
 
   const imprimir = (c: Comprovante) => {
     const w = window.open('', '_blank', 'width=720,height=800'); if (!w) return;
-    w.document.write(`<html><head><title>Requisição ${c.codigo}</title><style>body{font-family:Arial;padding:28px;color:#111}h1{font-size:18px;margin:0 0 4px}table{width:100%;border-collapse:collapse;margin-top:16px;font-size:13px}th,td{border-bottom:1px solid #ccc;padding:7px 4px;text-align:left}th:last-child,td:last-child,td:nth-child(3),th:nth-child(3){text-align:right}.m{font-size:12px;color:#555;line-height:1.6}.ass{margin-top:60px;display:flex;gap:40px}.ass div{flex:1;border-top:1px solid #000;padding-top:4px;font-size:11px;text-align:center}</style></head><body>
-      <h1>Requisição de material — ${c.codigo}</h1><div class="m">${c.data} · Registrado por: ${c.solicitante}${c.retiradoPor ? `<br>Retirado por: <b>${c.retiradoPor}</b>` : ''}<br>Motivo: ${c.motivo}<br>Destino: ${c.destino}${c.observacao ? `<br>Obs.: ${c.observacao}` : ''}</div>
-      <table><tr><th>Item</th><th>SKU</th><th>Qtd</th><th>Saldo após</th></tr>${c.linhas.map(l => `<tr><td>${l.nome}</td><td>${l.sku || '—'}</td><td>${l.quantidade} ${l.unidade}</td><td>${l.saldoDepois}</td></tr>`).join('')}</table>
-      <div class="ass"><div>Quem retirou${c.retiradoPor ? ` — ${c.retiradoPor}` : ''}</div><div>Almoxarifado</div></div></body></html>`);
+    w.document.write(`<html><head><title>Requisição ${esc(c.codigo)}</title><style>body{font-family:Arial;padding:28px;color:#111}h1{font-size:18px;margin:0 0 4px}table{width:100%;border-collapse:collapse;margin-top:16px;font-size:13px}th,td{border-bottom:1px solid #ccc;padding:7px 4px;text-align:left}th:last-child,td:last-child,td:nth-child(3),th:nth-child(3){text-align:right}.m{font-size:12px;color:#555;line-height:1.6}.ass{margin-top:60px;display:flex;gap:40px}.ass div{flex:1;border-top:1px solid #000;padding-top:4px;font-size:11px;text-align:center}</style></head><body>
+      <h1>Requisição de material — ${esc(c.codigo)}</h1><div class="m">${c.data} · Registrado por: ${esc(c.solicitante)}${c.retiradoPor ? `<br>Retirado por: <b>${esc(c.retiradoPor)}</b>` : ''}<br>Motivo: ${esc(c.motivo)}<br>Destino: ${esc(c.destino)}${c.observacao ? `<br>Obs.: ${esc(c.observacao)}` : ''}</div>
+      <table><tr><th>Item</th><th>SKU</th><th>Qtd</th><th>Saldo após</th></tr>${c.linhas.map(l => `<tr><td>${esc(l.nome)}</td><td>${esc(l.sku || '—')}</td><td>${l.quantidade} ${esc(l.unidade)}</td><td>${l.saldoDepois}</td></tr>`).join('')}</table>
+      <div class="ass"><div>Quem retirou${c.retiradoPor ? ` — ${esc(c.retiradoPor)}` : ''}</div><div>Almoxarifado</div></div></body></html>`);
     w.document.close(); w.focus(); w.print();
   };
 

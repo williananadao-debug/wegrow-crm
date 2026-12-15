@@ -1,4 +1,6 @@
 "use client";
+import { esc } from '@/lib/escaparHtml';
+import { cabecalhosJson } from '@/lib/cabecalhosApi';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useAuth } from '@/lib/contexts/AuthContext';
 import { supabase } from '@/lib/supabase';
@@ -188,7 +190,7 @@ export default function ArgusFinanceiroVeiculosPage() {
     try {
       const res = await fetch('/api/argus/consulta-placa', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await cabecalhosJson(),
         body: JSON.stringify({ empresa_id: perfil.empresa_id, placa: l.veiculo_placa, renavam: l.veiculo_renavam }),
       });
       const json = await res.json();
@@ -205,7 +207,7 @@ export default function ArgusFinanceiroVeiculosPage() {
     try {
       const res = await fetch('/api/argus/emitir-guia-debito', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await cabecalhosJson(),
         body: JSON.stringify({ empresa_id: perfil.empresa_id, placa: l.veiculo_placa, renavam: l.veiculo_renavam }),
       });
       const json = await res.json();
@@ -226,7 +228,7 @@ export default function ArgusFinanceiroVeiculosPage() {
     try {
       const res = await fetch('/api/argus/contrato-veiculo', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await cabecalhosJson(),
         body: JSON.stringify({
           empresa_id: perfil.empresa_id,
           lead_id: l.id,
@@ -248,7 +250,7 @@ export default function ArgusFinanceiroVeiculosPage() {
     const win = window.open('', '_blank', 'width=800,height=900');
     if (!win) return;
     win.document.write(`
-      <html><head><title>Histórico — ${l.veiculo_placa || l.veiculo_referencia || 'Veículo'}</title>
+      <html><head><title>Histórico — ${esc(l.veiculo_placa || l.veiculo_referencia || 'Veículo')}</title>
       <style>
         body { font-family: Arial, sans-serif; padding: 32px; color: #171717; }
         h1 { font-size: 20px; margin-bottom: 4px; }
@@ -261,8 +263,8 @@ export default function ArgusFinanceiroVeiculosPage() {
         .kpi p:first-child { font-size: 11px; color: #888; text-transform: uppercase; margin: 0 0 4px; }
         .kpi p:last-child { font-size: 18px; font-weight: bold; margin: 0; }
       </style></head><body>
-        <h1>${l.veiculo_referencia || l.empresa}</h1>
-        <p class="sub">Placa: ${l.veiculo_placa || '—'} · Vendedor: ${l.vendedor_nome || '—'} · Status: ${statusLabel(l)}</p>
+        <h1>${esc(l.veiculo_referencia || l.empresa)}</h1>
+        <p class="sub">Placa: ${esc(l.veiculo_placa || '—')} · Vendedor: ${esc(l.vendedor_nome || '—')} · Status: ${statusLabel(l)}</p>
         <div class="kpis">
           <div class="kpi"><p>FIPE na compra</p><p>${fmtMoeda(l.veiculo_fipe_valor)}</p></div>
           <div class="kpi"><p>Valor de compra</p><p>${fmtMoeda(l.veiculo_valor_compra)}</p></div>
@@ -270,7 +272,7 @@ export default function ArgusFinanceiroVeiculosPage() {
           <div class="kpi"><p>${info.vendido ? 'Lucro líquido' : 'Margem atual'}</p><p>${fmtMoeda(info.vendido ? info.lucroLiquido : info.margemAtual)}</p></div>
         </div>
         <table><thead><tr><th>Custo</th><th>Data</th><th style="text-align:right">Valor</th></tr></thead>
-        <tbody>${itens.map(i => `<tr><td>${i.descricao}</td><td>${fmtData(i.data)}</td><td style="text-align:right">${fmtMoeda(i.valor)}</td></tr>`).join('') || '<tr><td colspan="3">Nenhum custo registrado.</td></tr>'}</tbody>
+        <tbody>${itens.map(i => `<tr><td>${esc(i.descricao)}</td><td>${fmtData(i.data)}</td><td style="text-align:right">${fmtMoeda(i.valor)}</td></tr>`).join('') || '<tr><td colspan="3">Nenhum custo registrado.</td></tr>'}</tbody>
         </table>
       </body></html>
     `);
@@ -282,7 +284,7 @@ export default function ArgusFinanceiroVeiculosPage() {
     const win = window.open('', '_blank', 'width=800,height=900');
     if (!win) return;
     win.document.write(`
-      <html><head><title>Recibo de venda — ${l.veiculo_placa || l.veiculo_referencia || 'Veículo'}</title>
+      <html><head><title>Recibo de venda — ${esc(l.veiculo_placa || l.veiculo_referencia || 'Veículo')}</title>
       <style>
         body { font-family: Arial, sans-serif; padding: 40px; color: #171717; }
         h1 { font-size: 18px; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 30px; }
@@ -294,10 +296,10 @@ export default function ArgusFinanceiroVeiculosPage() {
         .assinaturas div { width: 45%; border-top: 1px solid #171717; text-align: center; padding-top: 8px; font-size: 12px; color: #666; }
       </style></head><body>
         <h1>Recibo de venda de veículo</h1>
-        <div class="linha"><span>Comprador</span><span>${l.empresa}</span></div>
-        <div class="linha"><span>Veículo</span><span>${l.veiculo_referencia || '—'}</span></div>
-        <div class="linha"><span>Placa</span><span>${l.veiculo_placa || '—'}</span></div>
-        <div class="linha"><span>Vendedor</span><span>${l.vendedor_nome || '—'}</span></div>
+        <div class="linha"><span>Comprador</span><span>${esc(l.empresa)}</span></div>
+        <div class="linha"><span>Veículo</span><span>${esc(l.veiculo_referencia || '—')}</span></div>
+        <div class="linha"><span>Placa</span><span>${esc(l.veiculo_placa || '—')}</span></div>
+        <div class="linha"><span>Vendedor</span><span>${esc(l.vendedor_nome || '—')}</span></div>
         <div class="linha"><span>Data da venda</span><span>${fmtData(l.veiculo_data_venda)}</span></div>
         <div class="total"><span>Valor</span><span>${fmtMoeda(l.valor_total)}</span></div>
         <div class="assinaturas">

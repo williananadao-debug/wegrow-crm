@@ -29,7 +29,10 @@ export async function GET(request: Request) {
   }
 
   const auth = await verificarUsuario(request);
-  if (!auth) return NextResponse.json({ erro: 'Acesso negado.' }, { status: 403 });
+  if (!auth || auth.empresa_id !== (process.env.DEMAIS_FM_EMPRESA_ID || '11111111-1111-1111-1111-111111111111')) {
+    // Dados internos da Demais FM (audiência, receita, monetização): só a própria empresa vê.
+    return NextResponse.json({ erro: 'Acesso negado.' }, { status: 403 });
+  }
 
   try {
     const dados = await buscarAudiencia();

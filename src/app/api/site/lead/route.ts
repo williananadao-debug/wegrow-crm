@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { esc } from '@/lib/escaparHtml';
 
 export const dynamic = 'force-dynamic';
 
@@ -35,7 +36,7 @@ async function enviarConfirmacao(email: string, nome: string) {
             html: `
                 <div style="font-family:sans-serif;background:#0B1120;color:#fff;padding:40px;border-radius:16px;max-width:500px;margin:0 auto">
                     <h1 style="color:#22C55E;font-size:24px;margin-bottom:8px">Recebemos seu contato!</h1>
-                    <p style="color:#94a3b8;margin-bottom:0">Olá <strong style="color:#fff">${nome}</strong>, obrigado pelo interesse no WeGrow. Nosso time vai te chamar em breve pelo WhatsApp ou e-mail informado.</p>
+                    <p style="color:#94a3b8;margin-bottom:0">Olá <strong style="color:#fff">${esc(nome)}</strong>, obrigado pelo interesse no WeGrow. Nosso time vai te chamar em breve pelo WhatsApp ou e-mail informado.</p>
                     <p style="color:#475569;font-size:11px;margin-top:32px">WeGrow · wegrow.app.br</p>
                 </div>
             `,
@@ -59,9 +60,9 @@ async function enviarAlerta(para: string, lead: { nome: string; empresa: string;
                     <h1 style="color:#f97316;font-size:22px;margin-bottom:4px">Novo Lead no Site!</h1>
                     <table style="width:100%;border-collapse:collapse;margin-bottom:8px">
                         ${[['Nome', lead.nome], ['Empresa', lead.empresa], ['WhatsApp', lead.telefone], ['E-mail', lead.email || '—']].map(([k, v]) => `
-                        <tr><td style="color:#64748b;font-size:11px;text-transform:uppercase;padding:8px 0 2px;border-bottom:1px solid #1e293b">${k}</td></tr>
-                        <tr><td style="color:#fff;font-weight:700;padding:0 0 8px;border-bottom:1px solid #1e293b">${v}</td></tr>`).join('')}
-                        ${lead.mensagem ? `<tr><td style="color:#64748b;font-size:11px;text-transform:uppercase;padding:8px 0 2px">Mensagem</td></tr><tr><td style="color:#cbd5e1;font-size:13px;padding:0 0 8px">${lead.mensagem}</td></tr>` : ''}
+                        <tr><td style="color:#64748b;font-size:11px;text-transform:uppercase;padding:8px 0 2px;border-bottom:1px solid #1e293b">${esc(k)}</td></tr>
+                        <tr><td style="color:#fff;font-weight:700;padding:0 0 8px;border-bottom:1px solid #1e293b">${esc(v)}</td></tr>`).join('')}
+                        ${lead.mensagem ? `<tr><td style="color:#64748b;font-size:11px;text-transform:uppercase;padding:8px 0 2px">Mensagem</td></tr><tr><td style="color:#cbd5e1;font-size:13px;padding:0 0 8px">${esc(lead.mensagem)}</td></tr>` : ''}
                     </table>
                     <p style="color:#475569;font-size:11px;margin-top:16px">Origem: Landing page wegrow.app.br</p>
                 </div>

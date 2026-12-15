@@ -1,5 +1,6 @@
 'use client';
 
+import { esc } from '@/lib/escaparHtml';
 import { useState } from 'react';
 import { BrowserQRCodeSvgWriter } from '@zxing/browser';
 import { QrCode, X } from 'lucide-react';
@@ -77,7 +78,7 @@ export default function EtiquetaProducaoModal({ producao, onClose }: {
         <div className="flex items-center justify-between mb-4">
           <div className="min-w-0">
             <h3 className="font-black text-white uppercase italic text-lg flex items-center gap-2"><QrCode size={16} className="text-amber-400" /> Etiqueta QR</h3>
-            <p className="text-slate-500 text-xs font-bold truncate">#{producao.id}{producao.pedido ? ` · ${producao.pedido}` : ''} · {producao.nome}</p>
+            <p className="text-slate-500 text-xs font-bold truncate">#{producao.id}{producao.pedido ? ` · ${esc(producao.pedido)}` : ''} · {producao.nome}</p>
           </div>
           <button onClick={onClose} className="text-slate-500 hover:text-white p-1"><X size={18} /></button>
         </div>

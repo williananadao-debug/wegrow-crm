@@ -48,9 +48,9 @@ export default function MidiaPage() {
   const [monetizacaoFm, setMonetizacaoFm] = useState<DemaisFmMonetizacaoResposta | null>(null);
   const [erroMonetizacaoFm, setErroMonetizacaoFm] = useState<string | null>(null);
   const [carregandoMonetizacaoFm, setCarregandoMonetizacaoFm] = useState(false);
-  // Endpoint ainda não existe no Leo (ver src/lib/demais-fm-api.ts) — 501 é esperado hoje,
-  // por isso não guarda erro nem mostra nada de "falha": cai quieto pro dado manual, que
-  // continua sendo salvo normalmente em Configurações até isso ligar de verdade.
+  // Redes sociais vêm da API da Demais FM; se ela falhar, cai quieto pro dado manual,
+  // sem mostrar erro. O dado manual
+  // continua sendo salvo em Configurações.
   const [redesSociaisFm, setRedesSociaisFm] = useState<DemaisFmRedesSociaisResposta | null>(null);
 
   const carregarManual = useCallback(async () => {

@@ -8,7 +8,7 @@ import { supabase } from './supabase';
 // principal) — só retorna null e quem chamou segue sem o link.
 export async function uploadArquivoNotaFiscal(empresaId: string, arquivo: Blob, extensao: string): Promise<string | null> {
   try {
-    const path = `${empresaId}/${Date.now()}.${extensao}`;
+    const path = `${empresaId}/${crypto.randomUUID()}.${extensao}`;
     const { error } = await supabase.storage.from('notas-fiscais').upload(path, arquivo, { upsert: false, contentType: arquivo.type || undefined });
     if (error) { console.error('[uploadArquivoNotaFiscal]', error); return null; }
     const { data } = supabase.storage.from('notas-fiscais').getPublicUrl(path);

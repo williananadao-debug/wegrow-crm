@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { usuarioDaRequisicao } from '@/lib/usuarioApi';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,6 +17,9 @@ export async function POST(req: Request) {
   try {
     let body: any;
     try { body = await req.json(); } catch { return NextResponse.json({ erro: 'Corpo inválido.' }, { status: 400 }); }
+    const usuario = await usuarioDaRequisicao(req);
+    if (!usuario) return NextResponse.json({ erro: 'Faça login novamente.' }, { status: 401 });
+    body = { ...(body || {}), empresa_id: usuario.empresa_id }; // empresa vem do perfil, não do corpo
 
     const placa = String(body?.placa || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
     const renavam = String(body?.renavam || '').replace(/\D/g, '');

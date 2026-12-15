@@ -1,3 +1,4 @@
+import { esc } from '@/lib/escaparHtml';
 import { supabase } from '@/lib/supabase';
 
 export type ClienteOpcao = {
@@ -167,20 +168,20 @@ export function imprimirReciboOuOrcamento(alvo: any, unidadeInfo: any, empresaIn
     const janela = window.open('', '', 'width=420,height=600');
     if (!janela) return;
     const linhas = itens.map((i: any) =>
-      `<tr><td style="padding:4px 0">${i.quantidade}x ${i.servico}</td><td style="text-align:right;padding:4px 0">R$ ${(i.precoUnitario * i.quantidade).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</td></tr>`
+      `<tr><td style="padding:4px 0">${i.quantidade}x ${esc(i.servico)}</td><td style="text-align:right;padding:4px 0">R$ ${(i.precoUnitario * i.quantidade).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</td></tr>`
     ).join('');
     janela.document.write(`
-      <html><head><title>${rotulo} ${formatId(alvo.id)}</title></head>
+      <html><head><title>${esc(rotulo)} ${formatId(alvo.id)}</title></head>
       <body style="font-family:monospace;font-size:12px;padding:16px;max-width:360px;margin:0 auto;">
-        <h2 style="text-align:center;margin:0 0 4px;">${unidadeInfo?.razao_social || unidadeInfo?.nome || ''}</h2>
+        <h2 style="text-align:center;margin:0 0 4px;">${esc(unidadeInfo?.razao_social || unidadeInfo?.nome || '')}</h2>
         ${unidadeInfo?.cnpj ? `<p style="text-align:center;margin:0 0 12px;">CNPJ ${unidadeInfo.cnpj}</p>` : ''}
         <hr/>
-        <p><b>${rotulo}:</b> ${formatId(alvo.id)}<br/><b>Cliente:</b> ${alvo.empresa}<br/><b>Data:</b> ${new Date(alvo.created_at || Date.now()).toLocaleString('pt-BR')}</p>
+        <p><b>${esc(rotulo)}:</b> ${formatId(alvo.id)}<br/><b>Cliente:</b> ${esc(alvo.empresa)}<br/><b>Data:</b> ${new Date(alvo.created_at || Date.now()).toLocaleString('pt-BR')}</p>
         <hr/>
         <table style="width:100%;border-collapse:collapse;">${linhas}</table>
         <hr/>
         <h3 style="color:${cor}">TOTAL: R$ ${alvo.valor_total.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</h3>
-        <p>Pagamento: ${FORMAS_PAGAMENTO[alvo.forma_pagamento] || alvo.forma_pagamento || ''}</p>
+        <p>Pagamento: ${esc(FORMAS_PAGAMENTO[alvo.forma_pagamento] || alvo.forma_pagamento || '')}</p>
         <script>window.onload = function(){ window.print(); }</script>
       </body></html>
     `);
@@ -201,8 +202,8 @@ export function imprimirReciboOuOrcamento(alvo: any, unidadeInfo: any, empresaIn
       <div style="position:relative;padding:16px 20px;">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;">
           <div style="flex:1;min-width:0;">
-            <p style="margin:0;font-size:14px;font-weight:800">${i.servico}</p>
-            ${i.descricao ? `<p style="margin:8px 0 0;font-size:11px;color:#555;white-space:pre-line;line-height:1.6">${i.descricao}</p>` : ''}
+            <p style="margin:0;font-size:14px;font-weight:800">${esc(i.servico)}</p>
+            ${i.descricao ? `<p style="margin:8px 0 0;font-size:11px;color:#555;white-space:pre-line;line-height:1.6">${esc(i.descricao)}</p>` : ''}
           </div>
           <div style="text-align:right;flex-shrink:0">
             <p style="margin:0;font-size:11px;color:#888;white-space:nowrap">${i.quantidade}x R$ ${i.precoUnitario.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
@@ -230,7 +231,7 @@ export function imprimirReciboOuOrcamento(alvo: any, unidadeInfo: any, empresaIn
             : `<div style="width:56px;height:56px;border-radius:12px;background:rgba(255,255,255,0.25);display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:900;color:#fff;flex-shrink:0">${(nomeEmpresa || 'W')[0].toUpperCase()}</div>`
           }
           <div>
-            <p style="margin:0;color:#fff;font-size:20px;font-weight:900;text-transform:uppercase;letter-spacing:0.5px">${nomeEmpresa}</p>
+            <p style="margin:0;color:#fff;font-size:20px;font-weight:900;text-transform:uppercase;letter-spacing:0.5px">${esc(nomeEmpresa)}</p>
             ${unidadeInfo?.cnpj ? `<p style="margin:2px 0 0;color:rgba(255,255,255,0.85);font-size:12px">CNPJ ${unidadeInfo.cnpj}</p>` : ''}
           </div>
         </div>
@@ -249,7 +250,7 @@ export function imprimirReciboOuOrcamento(alvo: any, unidadeInfo: any, empresaIn
 
           <div style="background:#fafafa;border-radius:12px;padding:16px 20px;margin-bottom:24px">
             <p style="margin:0;font-size:11px;font-weight:700;color:#999;text-transform:uppercase;letter-spacing:1px">Cliente</p>
-            <p style="margin:4px 0 0;font-size:16px;font-weight:700">${alvo.empresa}</p>
+            <p style="margin:4px 0 0;font-size:16px;font-weight:700">${esc(alvo.empresa)}</p>
           </div>
 
           <div>${linhas}</div>

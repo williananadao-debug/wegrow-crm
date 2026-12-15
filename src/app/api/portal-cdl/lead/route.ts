@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { esc } from '@/lib/escaparHtml';
 import { createClient } from '@supabase/supabase-js';
 import { CDL } from '@/lib/cdl-config';
 
@@ -49,7 +50,7 @@ async function enviarEmailConfirmacao(email: string, empresa: string, leadId: nu
                         </div>
                     </div>
                     <h1 style="color:#22C55E;font-size:22px;margin-bottom:8px">Pré-cadastro Recebido!</h1>
-                    <p style="color:#94a3b8;margin-bottom:24px">Olá <strong style="color:#fff">${empresa}</strong>, recebemos seu pré-cadastro de associação. Nossa equipe entrará em contato em breve para dar continuidade ao processo.</p>
+                    <p style="color:#94a3b8;margin-bottom:24px">Olá <strong style="color:#fff">${esc(empresa)}</strong>, recebemos seu pré-cadastro de associação. Nossa equipe entrará em contato em breve para dar continuidade ao processo.</p>
                     <div style="background:#0F172A;border:1px solid #1e293b;border-radius:12px;padding:20px;margin-bottom:24px">
                         <p style="color:#64748b;font-size:12px;text-transform:uppercase;letter-spacing:0.1em;margin:0 0 4px">Número do Protocolo</p>
                         <p style="color:#22C55E;font-size:24px;font-weight:900;margin:0">#${String(leadId).padStart(6, '0')}</p>
@@ -79,9 +80,9 @@ async function enviarAlertaTime(para: string, lead: any, leadId: number) {
                     <p style="color:#94a3b8;margin-bottom:24px">Um novo pré-cadastro de associação foi recebido pelo portal.</p>
                     <table style="width:100%;border-collapse:collapse;margin-bottom:24px">
                         ${[['Empresa', lead.empresa], ['Responsável', lead.responsavel || '—'], ['WhatsApp', lead.telefone], ['E-mail', lead.email || '—'], ['CNPJ', lead.cnpj || '—'], ['Segmento', lead.segmento || '—'], ['Tipo de Associação', lead.tipoAssociacao || '—']].map(([k, v]) => `
-                        <tr><td style="color:#64748b;font-size:11px;text-transform:uppercase;padding:8px 0 2px;border-bottom:1px solid #1e293b">${k}</td></tr>
-                        <tr><td style="color:#fff;font-weight:700;padding:0 0 8px;border-bottom:1px solid #1e293b">${v}</td></tr>`).join('')}
-                        ${lead.descricao ? `<tr><td style="color:#64748b;font-size:11px;text-transform:uppercase;padding:8px 0 2px">Observação</td></tr><tr><td style="color:#cbd5e1;font-size:13px;padding:0 0 8px">${lead.descricao}</td></tr>` : ''}
+                        <tr><td style="color:#64748b;font-size:11px;text-transform:uppercase;padding:8px 0 2px;border-bottom:1px solid #1e293b">${esc(k)}</td></tr>
+                        <tr><td style="color:#fff;font-weight:700;padding:0 0 8px;border-bottom:1px solid #1e293b">${esc(v)}</td></tr>`).join('')}
+                        ${lead.descricao ? `<tr><td style="color:#64748b;font-size:11px;text-transform:uppercase;padding:8px 0 2px">Observação</td></tr><tr><td style="color:#cbd5e1;font-size:13px;padding:0 0 8px">${esc(lead.descricao)}</td></tr>` : ''}
                     </table>
                     <a href="${baseUrl}/deals" style="display:inline-block;background:#22C55E;color:#0B1120;padding:12px 24px;border-radius:10px;font-weight:900;text-decoration:none;font-size:13px;text-transform:uppercase;letter-spacing:0.05em">Ver no CRM</a>
                     <p style="color:#475569;font-size:11px;margin-top:24px">Protocolo #${String(leadId).padStart(6, '0')} · ${CDL.nome}</p>

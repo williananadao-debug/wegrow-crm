@@ -1,4 +1,5 @@
 "use client";
+import { cabecalhosJson } from '@/lib/cabecalhosApi';
 import { useState, useEffect, useCallback } from 'react';
 import { RefreshCw, Loader2, Gavel } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -60,7 +61,7 @@ export default function AndamentosProcessuais({ leadId }: { leadId: number }) {
     try {
       const res = await fetch('/api/advocacia/sincronizar-andamentos', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await cabecalhosJson(),
         body: JSON.stringify({ empresa_id: perfil.empresa_id, processo_id: processo.id }),
       });
       const json = await res.json();

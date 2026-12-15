@@ -2,6 +2,7 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { Loader2, Activity, Receipt, Search, X, Filter, FileText, FileCode2, Copy, Check, TrendingUp, TrendingDown, Plus, History, ListChecks, PenLine, Trash2, Wrench } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { abrirArquivo } from '@/lib/arquivoPrivado';
 import { usePulseAccess } from '../usePulseAccess';
 import { ServicoConfig, ehMateriaPrima } from '../shared';
 import dynamic from 'next/dynamic';
@@ -548,12 +549,12 @@ export default function FiscalPage() {
                     {(n.danfe_url || n.xml_url) && (
                       <div className="flex items-center gap-2 mt-1.5">
                         {n.danfe_url && (
-                          <a href={n.danfe_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-widest text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 px-2 py-1 rounded-lg transition-all">
+                          <a href={n.danfe_url} target="_blank" rel="noopener noreferrer" onClick={e => abrirArquivo(n.danfe_url!, e)} className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-widest text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 px-2 py-1 rounded-lg transition-all">
                             <FileText size={10} /> DANFE
                           </a>
                         )}
                         {n.xml_url && (
-                          <a href={n.xml_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-widest text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 px-2 py-1 rounded-lg transition-all">
+                          <a href={n.xml_url} target="_blank" rel="noopener noreferrer" onClick={e => abrirArquivo(n.xml_url!, e)} className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-widest text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 px-2 py-1 rounded-lg transition-all">
                             <FileCode2 size={10} /> XML
                           </a>
                         )}

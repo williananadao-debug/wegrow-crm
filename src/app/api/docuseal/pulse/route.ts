@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { usuarioDaRequisicao } from '@/lib/usuarioApi';
 import { createClient } from '@supabase/supabase-js';
 import { gerarContratoTrailerBuffer } from '@/lib/contract-trailer-pdf';
 
@@ -26,6 +27,9 @@ export async function POST(req: Request) {
     let body: any;
     try { body = await req.json(); } catch { return NextResponse.json({ erro: 'Corpo inválido.' }, { status: 400 }); }
 
+    const usuario = await usuarioDaRequisicao(req);
+    if (!usuario) return NextResponse.json({ erro: 'Faça login novamente.' }, { status: 401 });
+    body = { ...(body || {}), empresa_id: usuario.empresa_id }; // empresa vem do perfil, não do corpo
     const { empresa_id, venda, signers, consultor } = body;
     if (!empresa_id || !venda || !signers?.length) {
       return NextResponse.json({ erro: 'Campos obrigatórios: empresa_id, venda, signers.' }, { status: 422 });

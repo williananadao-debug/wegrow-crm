@@ -25,6 +25,7 @@ async function verificarLideranca(request: Request) {
   if (!user) return null;
   const { data: perfil } = await db.from('profiles').select('empresa_id, cargo').eq('id', user.id).single();
   if (!perfil?.empresa_id || perfil.cargo !== 'diretor') return null;
+  if (perfil.empresa_id !== (process.env.DEMAIS_FM_EMPRESA_ID || '11111111-1111-1111-1111-111111111111')) return null; // dado interno da Demais FM
   return { user, empresa_id: perfil.empresa_id };
 }
 

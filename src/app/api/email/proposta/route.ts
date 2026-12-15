@@ -1,4 +1,6 @@
 import { NextResponse } from 'next/server';
+import { usuarioDaRequisicao } from '@/lib/usuarioApi';
+import { esc } from '@/lib/escaparHtml';
 import { Resend } from 'resend';
 
 export const dynamic = 'force-dynamic';
@@ -7,6 +9,9 @@ export async function POST(request: Request) {
   if (!process.env.RESEND_API_KEY) {
     return NextResponse.json({ erro: 'Serviço de e-mail não configurado.' }, { status: 503 });
   }
+
+  const usuario = await usuarioDaRequisicao(request);
+  if (!usuario) return NextResponse.json({ erro: 'Faça login novamente.' }, { status: 401 });
 
   const resend = new Resend(process.env.RESEND_API_KEY);
 
@@ -17,13 +22,15 @@ export async function POST(request: Request) {
     return NextResponse.json({ erro: 'Corpo inválido.' }, { status: 400 });
   }
 
-  const { email, empresa, itens, valor_total, desconto, vendedor_nome, referencia, reply_to } = body;
+  const { email, itens, valor_total, desconto, reply_to } = body;
+  const empresa = esc(body.empresa), vendedor_nome = body.vendedor_nome ? esc(body.vendedor_nome) : '', referencia = body.referencia ? esc(body.referencia) : '';
 
   if (!email || !empresa) {
     return NextResponse.json({ erro: 'E-mail e empresa são obrigatórios.' }, { status: 422 });
   }
 
-  const itensArray: { servico: string; quantidade: number; precoUnitario: number }[] = Array.isArray(itens) ? itens : [];
+  const itensArray: { servico: string; quantidade: number; precoUnitario: number }[] = (Array.isArray(itens) ? itens : [])
+    .map((i: any) => ({ servico: esc(i?.servico), quantidade: Number(i?.quantidade) || 0, precoUnitario: Number(i?.precoUnitario) || 0 }));
   const subtotal = itensArray.reduce((acc, i) => acc + i.quantidade * i.precoUnitario, 0);
   const total = Math.max(0, subtotal - (desconto || 0));
 
@@ -109,7 +116,7 @@ export async function POST(request: Request) {
       from: process.env.RESEND_FROM_EMAIL || 'WeGrow <onboarding@resend.dev>',
       to: [email],
       replyTo: reply_to || undefined,
-      subject: `Proposta Comercial — ${empresa}`,
+      subject: `Proposta Comercial — ${String(body.empresa || '').slice(0, 120)}`,
       html,
     });
 

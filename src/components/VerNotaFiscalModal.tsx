@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react';
 import { Loader2, X, FileText, Receipt, ExternalLink } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { abrirArquivo } from '@/lib/arquivoPrivado';
 
 type NotaDetalhe = {
   id: number; tipo: string; numero: string | null; serie: string | null;
@@ -107,7 +108,7 @@ export default function VerNotaFiscalModal({ aberto, onFechar, notaId }: { abert
             </div>
 
             {arquivo ? (
-              <a href={arquivo} target="_blank" rel="noopener noreferrer" className="w-full flex items-center justify-center gap-2 bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white font-black uppercase text-xs py-3 rounded-xl transition-colors">
+              <a href={arquivo} target="_blank" rel="noopener noreferrer" onClick={e => abrirArquivo(arquivo, e)} className="w-full flex items-center justify-center gap-2 bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white font-black uppercase text-xs py-3 rounded-xl transition-colors">
                 <ExternalLink size={14} /> Abrir arquivo original ({nota.danfe_url ? 'foto/PDF' : 'XML'})
               </a>
             ) : (

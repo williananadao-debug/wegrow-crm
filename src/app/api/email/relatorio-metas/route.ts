@@ -1,4 +1,6 @@
 import { NextResponse } from 'next/server';
+import { usuarioDaRequisicao } from '@/lib/usuarioApi';
+import { esc } from '@/lib/escaparHtml';
 import { Resend } from 'resend';
 
 export const dynamic = 'force-dynamic';
@@ -23,6 +25,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ erro: 'Serviço de e-mail não configurado.' }, { status: 503 });
   }
 
+  const usuario = await usuarioDaRequisicao(request);
+  if (!usuario) return NextResponse.json({ erro: 'Faça login novamente.' }, { status: 401 });
+
   const resend = new Resend(process.env.RESEND_API_KEY);
 
   let body: any;
@@ -33,12 +38,14 @@ export async function POST(request: Request) {
   }
 
   const {
-    email, escopo, periodo,
+    email,
     metaAno, realizadoAno, percentAno,
     metaMesAtual, realizadoMesAtual, esperadoAteHoje, ritmoOk, deltaRitmo, projecaoFechamento,
-    diaAtual, diasNoMes, nomeMes,
+    diaAtual: diaAtualBruto, diasNoMes: diasNoMesBruto, nomeMes: nomeMesBruto,
     ranking,
   } = body;
+  const escopo = body.escopo ? esc(body.escopo) : '', periodo = body.periodo ? esc(body.periodo) : '';
+  const nomeMes = esc(nomeMesBruto), diaAtual = Number(diaAtualBruto) || 0, diasNoMes = Number(diasNoMesBruto) || 0;
 
   if (!email) {
     return NextResponse.json({ erro: 'E-mail é obrigatório.' }, { status: 422 });
@@ -46,7 +53,8 @@ export async function POST(request: Request) {
 
   const corAno = percentAno >= 100 ? '#22c55e' : '#3b82f6';
 
-  const rankingArray: { nome: string; realizado: number; meta: number; perc: number }[] = Array.isArray(ranking) ? ranking : [];
+  const rankingArray: { nome: string; realizado: number; meta: number; perc: number }[] = (Array.isArray(ranking) ? ranking : [])
+    .map((v: any) => ({ nome: esc(v?.nome), realizado: Number(v?.realizado) || 0, meta: Number(v?.meta) || 0, perc: Number(v?.perc) || 0 }));
   const rankingHtml = rankingArray.length > 0 ? `
     <p style="margin:28px 0 12px;font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:2px">Ranking do Mês</p>
     <table width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #1e293b;border-radius:8px;overflow:hidden">
@@ -122,7 +130,7 @@ export async function POST(request: Request) {
     const { error } = await resend.emails.send({
       from: process.env.RESEND_FROM_EMAIL || 'WeGrow <onboarding@resend.dev>',
       to: [email],
-      subject: `Relatório de Metas — ${periodo || ''}`,
+      subject: `Relatório de Metas — ${String(body.periodo || '').slice(0, 80)}`,
       html,
     });
 

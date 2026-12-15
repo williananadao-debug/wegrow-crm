@@ -119,7 +119,7 @@ async function chamar<T>(caminho: string): Promise<T> {
   }
   const res = await fetch(`${baseUrl}${caminho}`, {
     headers: { 'X-API-Key': apiKey },
-    cache: 'no-store',
+    next: { revalidate: 3600 }, // dado mensal: 1 h de cache poupa a API da Demais FM e acelera o painel
   });
   const json = await res.json();
   if (!res.ok) {

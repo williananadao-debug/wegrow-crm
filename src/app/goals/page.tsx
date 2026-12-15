@@ -1,4 +1,5 @@
 "use client";
+import { cabecalhosJson } from '@/lib/cabecalhosApi';
 import { useState, useEffect, useRef } from 'react';
 import { dataReferenciaLead, inicioMesIso } from '@/lib/dataFechamento';
 import { valorVenda, buscarAjustesVenda } from '@/lib/vendasAjustes';
@@ -469,7 +470,7 @@ export default function GoalsPage() {
       const nomeMes = new Date(0, mesAtual - 1).toLocaleString('pt-BR', { month: 'long' });
       const res = await fetch('/api/email/relatorio-metas', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await cabecalhosJson(),
         body: JSON.stringify({
           email: user.email,
           escopo,

@@ -1,4 +1,5 @@
 "use client";
+import { cabecalhosJson } from '@/lib/cabecalhosApi';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   Plus, X, Trash2, Radio, Zap, Mic2, MessageCircle, MapPin,
@@ -10,6 +11,8 @@ import {
 } from 'lucide-react';
 import { diaReferenciaLead } from '@/lib/dataFechamento';
 import { supabase } from '@/lib/supabase';
+import { abrirArquivo } from '@/lib/arquivoPrivado';
+import { esc } from '@/lib/escaparHtml';
 import { globalSomaVendedores, somarMetasVendedores } from '@/lib/metasGlobal';
 import { consultarCnpj, enderecoEmLinha } from '@/lib/consultaCnpj';
 import { processarVendaCrmNoPulse } from '../pulse/shared';
@@ -1079,7 +1082,7 @@ export default function DealsPage() {
     janela.document.write(`
         <html>
             <head>
-                <title>Proposta - ${novaEmpresa}</title>
+                <title>Proposta - ${esc(novaEmpresa)}</title>
                 <style>
                     body { font-family: sans-serif; padding: 40px; color: #333; }
                     .header { display: flex; justify-content: space-between; border-bottom: 2px solid #000; padding-bottom: 20px; margin-bottom: 30px; }
@@ -1093,14 +1096,14 @@ export default function DealsPage() {
             </head>
             <body>
                 <div class="header">
-                    <div class="logo">${(empresa?.nome || 'Proposta Comercial').toUpperCase()}</div>
+                    <div class="logo">${esc((empresa?.nome || 'Proposta Comercial').toUpperCase())}</div>
                     <div>
                         Proposta Comercial<br>
                         ${dataHoje}
                     </div>
                 </div>
                 
-                <h3>Cliente: ${novaEmpresa}</h3>
+                <h3>Cliente: ${esc(novaEmpresa)}</h3>
                 
                 <table>
                     <thead>
@@ -1114,7 +1117,7 @@ export default function DealsPage() {
                     <tbody>
                         ${itensTemporarios.map(i => `
                             <tr>
-                                <td>${i.servico}${i.distribuicao ? `<br><small style="color:#666">${resumoDistribuicao(i.distribuicao)}</small>` : ''}</td>
+                                <td>${esc(i.servico)}${i.distribuicao ? `<br><small style="color:#666">${esc(resumoDistribuicao(i.distribuicao))}</small>` : ''}</td>
                                 <td>${i.quantidade}</td>
                                 <td>R$ ${i.precoUnitario.toLocaleString('pt-BR', {minimumFractionDigits: 2})}</td>
                                 <td>R$ ${(i.quantidade * i.precoUnitario).toLocaleString('pt-BR', {minimumFractionDigits: 2})}</td>
@@ -1136,10 +1139,12 @@ export default function DealsPage() {
     janela.document.close();
   }, [itensTemporarios, desconto, novaEmpresa, empresa]);
 
-  const imprimirContrato = useCallback(async (e: React.MouseEvent, lead: Lead) => {
+  const imprimirContrato = useCallback(async (e: React.MouseEvent, leadOriginal: Lead) => {
+    // Texto do lead entra no HTML do contrato: escapa os campos de texto (lead pode vir do portal, sem login).
+    const lead = Object.fromEntries(Object.entries(leadOriginal).map(([k, v]) => [k, typeof v === 'string' && k !== 'itens' ? esc(v) : v])) as Lead;
     e.stopPropagation();
     
-    const unidadeData = unidades.find(u => u.nome === (lead.unidade || '')) || unidades[0];
+    const unidadeData = unidades.find(u => u.nome === (leadOriginal.unidade || '')) || unidades[0];
     const dadosEmissora = {
       razao: unidadeData?.razao_social || '',
       endereco: unidadeData?.endereco || '',
@@ -1178,8 +1183,8 @@ export default function DealsPage() {
             .select('razao_social, nome_fantasia')
             .eq('id', lead.client_id)
             .single();
-        if (cli?.razao_social?.trim()) razaoSocialCliente = cli.razao_social.trim();
-        if (cli?.nome_fantasia?.trim()) nomeFantasiaCliente = cli.nome_fantasia.trim();
+        if (cli?.razao_social?.trim()) razaoSocialCliente = esc(cli.razao_social.trim());
+        if (cli?.nome_fantasia?.trim()) nomeFantasiaCliente = esc(cli.nome_fantasia.trim());
     }
 
     let listaItens: ItemVenda[] = [];
@@ -1192,7 +1197,7 @@ export default function DealsPage() {
         const rotulo = tipoEspecial ? TIPOS_ESPECIAIS_ITEM[tipoEspecial] : null;
         return `
         <tr>
-            <td style="padding: 5px; border: 1px solid #000; font-size: 9px;">${i.servico}${rotulo ? ` <span style="color:#b45309;font-size:8px;font-weight:bold;text-transform:uppercase;">(${rotulo})</span>` : ''}</td>
+            <td style="padding: 5px; border: 1px solid #000; font-size: 9px;">${esc(i.servico)}${rotulo ? ` <span style="color:#b45309;font-size:8px;font-weight:bold;text-transform:uppercase;">(${rotulo})</span>` : ''}</td>
             <td style="padding: 5px; border: 1px solid #000; text-align: center; font-size: 9px;">${i.quantidade}</td>
             <td style="padding: 5px; border: 1px solid #000; text-align: right; font-size: 9px;">${rotulo ? `<span style="color:#b45309;font-weight:bold;">${rotulo.toUpperCase()}</span>` : 'R$ ' + (i.quantidade * i.precoUnitario).toLocaleString('pt-BR', {minimumFractionDigits: 2})}</td>
         </tr>
@@ -1466,7 +1471,7 @@ export default function DealsPage() {
 
     const res = await fetch('/api/docuseal', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: await cabecalhosJson(),
       body: JSON.stringify({
         empresa_id: perfil?.empresa_id,
         signers: [{ name: docuSignerName.trim(), email: docuSignerEmail.trim() || undefined, phone: docuSignerPhone.trim() || undefined }],
@@ -1606,7 +1611,7 @@ export default function DealsPage() {
     try {
       const res = await fetch('/api/email/proposta', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await cabecalhosJson(),
         body: JSON.stringify({
           email: emailDestino,
           empresa: emailLead.empresa,
@@ -1679,7 +1684,8 @@ export default function DealsPage() {
 
       setUploading(true);
       const file = e.target.files[0];
-      const fileName = `${Date.now()}.${file.name.split('.').pop()}`;
+      if (!perfil?.empresa_id) { setUploading(false); return; }
+      const fileName = `${perfil.empresa_id}/${crypto.randomUUID()}.${file.name.split('.').pop()}`;
 
       const { data, error } = await supabase.storage.from('contratos').upload(fileName, file);
 
@@ -2976,7 +2982,7 @@ export default function DealsPage() {
                                     <span className="text-[10px] text-slate-400">{uploading ? 'Enviando...' : 'Anexar Arquivo'}</span>
                                     <input type="file" className="hidden" onChange={handleUpload}/>
                                 </label>
-                                {fotoUrl && <a href={fotoUrl} target="_blank" className="block text-[10px] text-blue-400 mt-2 text-center hover:underline">Ver Anexo Atual</a>}
+                                {fotoUrl && <a href={fotoUrl} target="_blank" onClick={e => abrirArquivo(fotoUrl, e)} className="block text-[10px] text-blue-400 mt-2 text-center hover:underline">Ver Anexo Atual</a>}
                             </div>
                         </div>
                     )}

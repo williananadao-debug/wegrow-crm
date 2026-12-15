@@ -1,5 +1,6 @@
 "use client";
 import { FileText, FileCode2, MessageCircle, AlertTriangle, Loader2 } from 'lucide-react';
+import { abrirArquivo } from '@/lib/arquivoPrivado';
 import { motivoRecusaNf, STATUS_NF_FALHA, ehNfComplementar } from '@/lib/fiscalMotivo';
 
 // NF-e (produto) ligadas a uma venda (fiscal_notas.lead_id) — pra achar e mandar a nota pro
@@ -48,10 +49,10 @@ export default function NotasDaVenda({ notas, telefone, cliente, protocolo, comp
                 {rotulo} · {falhou ? 'recusada' : processando ? 'processando' : n.status === 'cancelada' ? 'cancelada' : 'autorizada'}
               </span>
               {n.status === 'autorizada' && n.danfe_url && (
-                <a href={n.danfe_url} target="_blank" rel="noopener noreferrer" className={`${botao} text-slate-300 border-white/10 hover:bg-white/10`}><FileText size={10} /> DANFE</a>
+                <a href={n.danfe_url} target="_blank" rel="noopener noreferrer" onClick={e => abrirArquivo(n.danfe_url!, e)} className={`${botao} text-slate-300 border-white/10 hover:bg-white/10`}><FileText size={10} /> DANFE</a>
               )}
               {n.status === 'autorizada' && n.xml_url && (
-                <a href={n.xml_url} target="_blank" rel="noopener noreferrer" className={`${botao} text-slate-300 border-white/10 hover:bg-white/10`}><FileCode2 size={10} /> XML</a>
+                <a href={n.xml_url} target="_blank" rel="noopener noreferrer" onClick={e => abrirArquivo(n.xml_url!, e)} className={`${botao} text-slate-300 border-white/10 hover:bg-white/10`}><FileCode2 size={10} /> XML</a>
               )}
               {n.status === 'autorizada' && n.danfe_url && tel.length >= 10 && (
                 <a href={`https://wa.me/55${tel}?text=${encodeURIComponent(msgWpp)}`} target="_blank" rel="noopener noreferrer" className={`${botao} text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/10`}><MessageCircle size={10} /> Enviar ao cliente</a>

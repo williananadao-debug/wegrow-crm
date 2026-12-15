@@ -17,7 +17,7 @@ export type EmpresaMarca = {
 };
 
 export const POLITICAS_MARCA: Record<string, EmpresaMarca> = {
-  steil: { app: 'STEIL Rastreamento', empresa: 'STEIL', razao: 'STEIL (Marcelo Steil)' },
+  steil: { app: 'STEIL Rastreamento', empresa: 'STEIL', razao: 'Ruan Pablo Steil', cnpj: '60.179.114/0001-72', email: 'steilrastreamento@gmail.com' },
 };
 
 function Secao({ titulo, children }: { titulo: string; children: React.ReactNode }) {

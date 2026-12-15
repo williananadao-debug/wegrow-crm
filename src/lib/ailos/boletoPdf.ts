@@ -118,7 +118,7 @@ export async function gerarBoletosPdf(
     y += 26;
     const wD = W * 0.27; const wE = W - wD;
     linhaCelulas(doc, X, y, H, [
-      { rotulo: 'Local de Pagamento', valor: 'PAGAVEL EM QUALQUER BANCO ATE O VENCIMENTO', w: wE },
+      { rotulo: 'Local de Pagamento', valor: 'Pagável preferencialmente nas cooperativas do sistema Ailos', w: wE }, // texto exigido pela Ailos (homologação 15/12/2026)
       { rotulo: 'Vencimento', valor: dataBr(t.vencimento), w: wD, alinhar: 'right', negrito: true },
     ]); y += H;
     linhaCelulas(doc, X, y, H, [

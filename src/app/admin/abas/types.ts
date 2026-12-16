@@ -54,6 +54,8 @@ export type Empresa = {
   cor_primaria?: string | null;
   canal_origem?: string | null;
   cancelado_em?: string | null;
+  segmento?: string | null;
+  cliente_desde?: string | null;
   parceiro_id?: string | null;
   bloqueio_cobranca_em?: string | null;
   billing: Billing | null;

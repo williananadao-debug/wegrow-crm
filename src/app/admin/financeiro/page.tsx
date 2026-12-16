@@ -10,6 +10,7 @@ import {
   calcularMes, projetar, metaVigente, compDe, somaMes, rotuloMes, hojeISO, dataNoMes, CAT_MENSALIDADE,
   type Lancamento, type Baixa, type Meta, type Pagamento, type Cliente, type Status, type ItemReceber, type ItemPagar,
 } from './calculo';
+import { SEGMENTOS, SEGMENTO_LABEL, type Segmento } from '@/lib/segmentos';
 
 const ADMIN_EMAILS = (process.env.NEXT_PUBLIC_ADMIN_EMAILS || '').split(',').map(e => e.trim());
 
@@ -33,6 +34,7 @@ const dataBR = (iso: string | null) => iso ? `${iso.slice(8, 10)}/${iso.slice(5,
 const pct = (a: number, b: number) => (b > 0 ? Math.max(0, Math.min(100, (a / b) * 100)) : 0);
 
 type Aba = 'mes' | 'projecao' | 'fixos';
+type Fechamento = { empresa_id: string; nome: string; segmento: Segmento | null; cliente_desde: string; valor_mensal: number; estagio: string };
 type Rascunho = Partial<Lancamento>;
 
 export default function FinanceiroPage() {
@@ -48,6 +50,8 @@ export default function FinanceiroPage() {
   const [metas, setMetas] = useState<Meta[]>([]);
   const [pagamentos, setPagamentos] = useState<Pagamento[]>([]);
   const [clientes, setClientes] = useState<Cliente[]>([]);
+  const [fechamentos, setFechamentos] = useState<Fechamento[]>([]);
+  const [funil, setFunil] = useState<Record<string, number>>({});
 
   const compHoje = compDe(new Date());
   const [comp, setComp] = useState(compHoje);
@@ -79,6 +83,7 @@ export default function FinanceiroPage() {
       setSemTabela(!!j.semTabela); setSemV2(!!j.semV2);
       setLancamentos((j.itens || []).map((l: any) => ({ ...l, valor: Number(l.valor) })));
       setBaixas(j.baixas || []); setMetas(j.metas || []); setPagamentos(j.pagamentos || []); setClientes(j.clientes || []);
+      setFechamentos(j.fechamentos || []); setFunil(j.funil || {});
     } catch (e: any) { setErro(e.message); }
     setLoading(false);
   }, [api]);
@@ -119,6 +124,15 @@ export default function FinanceiroPage() {
   // ── Ações ──────────────────────────────────────────────────────────────
   const salvarMeta = (chave: string, valor: number | null, competencia = comp) =>
     executar(() => api('POST', { acao: 'meta', competencia, chave, valor }), 'Meta salva');
+
+  const definirSegmento = (empresa_id: string, segmento: string) => {
+    setFechamentos(prev => prev.map(f => f.empresa_id === empresa_id ? { ...f, segmento: (segmento || null) as Segmento | null } : f));
+    return executar(async () => {
+      const res = await fetch('/api/admin/empresas', { method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ id: empresa_id, segmento: segmento || null }) });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).erro || 'Erro ao salvar o segmento.');
+    }, 'Segmento salvo');
+  };
 
   const alternarFixo = (l: Lancamento, baixa: Baixa | undefined, valor?: number) => {
     if (baixa && valor == null) {
@@ -258,6 +272,8 @@ export default function FinanceiroPage() {
                   <SaldoCaixa saldo={saldoCaixa} gravado={saldoGravado != null} fimDoMes={saldoCaixa + mes.aReceber - mes.aPagar} mesAtual={comp === compHoje}
                     onSalvar={(v) => salvarMeta('saldo_caixa', v, compHoje)}/>
                 </div>
+
+                <MetasComerciais comp={comp} fechamentos={fechamentos} funil={funil} meta={meta} onSalvar={salvarMeta} onSegmento={definirSegmento}/>
 
                 {/* A receber / A pagar */}
                 <div className="grid lg:grid-cols-2 gap-4 mb-5 items-start">
@@ -571,6 +587,130 @@ function LinhaPagar({ item: i, onFixo, onAvulso, onEditar, onLancarImposto }: {
   );
 }
 
+function MetaInline({ valor, dinheiro, onSalvar }: { valor: number | null; dinheiro?: boolean; onSalvar: (v: number | null) => void }) {
+  const [ed, setEd] = useState(false);
+  const [v, setV] = useState('');
+  if (ed) return (
+    <form onSubmit={e => { e.preventDefault(); const n = parseFloat(v.replace(/\./g, '').replace(',', '.')); onSalvar(v.trim() === '' || isNaN(n) ? null : n); setEd(false); }}>
+      <input autoFocus inputMode="decimal" value={v} onChange={e => setV(e.target.value)} onBlur={e => e.currentTarget.form?.requestSubmit()}
+        placeholder={dinheiro ? 'R$' : 'qtd'} className="w-20 bg-white/5 border border-[#22C55E]/50 rounded-md px-2 py-0.5 text-xs text-right tabular-nums text-white outline-none"/>
+    </form>
+  );
+  return (
+    <button onClick={() => { setV(valor != null ? String(valor).replace('.', ',') : ''); setEd(true); }} title="Definir meta (vazio remove)"
+      className={`text-xs tabular-nums rounded-md px-1.5 py-0.5 transition-colors ${valor != null ? 'text-slate-300 hover:bg-white/5' : 'text-slate-500 border border-dashed border-white/15 hover:text-white'}`}>
+      {valor != null ? (dinheiro ? fmtCurto(valor) : valor) : 'meta'}
+    </button>
+  );
+}
+
+function Progresso({ atual, meta }: { atual: number; meta: number | null }) {
+  if (meta == null || meta <= 0) return <div className="h-1.5 bg-white/5 rounded-full"/>;
+  const bateu = atual >= meta;
+  return (
+    <div className="h-1.5 bg-white/5 rounded-full overflow-hidden">
+      <div className={`h-full rounded-full ${bateu ? 'bg-[#22C55E]' : 'bg-sky-400'}`} style={{ width: `${pct(atual, meta)}%` }}/>
+    </div>
+  );
+}
+
+function MetasComerciais({ comp, fechamentos, funil, meta, onSalvar, onSegmento }: {
+  comp: string; fechamentos: Fechamento[]; funil: Record<string, number>;
+  meta: (c: string) => number | null; onSalvar: (c: string, v: number | null) => void; onSegmento: (id: string, seg: string) => void;
+}) {
+  const doMes = fechamentos.filter(f => f.cliente_desde.slice(0, 7) === comp).sort((a, b) => a.cliente_desde.localeCompare(b.cliente_desde));
+  const ano = comp.slice(0, 4);
+  const doAno = fechamentos.filter(f => f.cliente_desde.slice(0, 4) === ano && f.cliente_desde.slice(0, 7) <= comp);
+  const linhas = SEGMENTOS.map(seg => {
+    const f = doMes.filter(x => x.segmento === seg);
+    return {
+      seg, qtd: f.length, mrr: f.reduce((s, x) => s + x.valor_mensal, 0),
+      metaQtd: meta(`novos:${seg}`), metaMrr: meta(`mrr_novo:${seg}`), funil: funil[seg] || 0,
+      anoQtd: doAno.filter(x => x.segmento === seg).length,
+    };
+  }).filter(l => l.qtd || l.metaQtd != null || l.metaMrr != null || l.funil || l.seg === 'emissora' || l.seg === 'fabrica');
+  const semSeg = doMes.filter(f => !f.segmento);
+  const totQtd = doMes.length, totMrr = doMes.reduce((s, x) => s + x.valor_mensal, 0);
+  const metaTotQtd = linhas.reduce((s, l) => s + (l.metaQtd || 0), 0);
+  const metaTotMrr = linhas.reduce((s, l) => s + (l.metaMrr || 0), 0);
+
+  return (
+    <div className="bg-[#0F172A] border border-white/5 rounded-2xl overflow-hidden mb-5">
+      <div className="px-5 py-4 border-b border-white/5 flex items-start justify-between gap-4 flex-wrap">
+        <div>
+          <p className="text-sm font-semibold flex items-center gap-1.5"><Target size={15} className="text-[#22C55E]"/> Metas comerciais — clientes novos</p>
+          <p className="text-xs text-slate-500 mt-0.5">Quantos clientes fechar por segmento em <span className="capitalize">{rotuloMes(comp)}</span> e quanto de MRR novo eles trazem. Clique em “meta” para definir; vale deste mês em diante.</p>
+        </div>
+        <div className="flex gap-6 text-right">
+          <div>
+            <p className="text-[11px] text-slate-500">Fechados no mês</p>
+            <p className="text-xl font-semibold tabular-nums">{totQtd}{metaTotQtd > 0 && <span className="text-sm text-slate-500"> / {metaTotQtd}</span>}</p>
+          </div>
+          <div>
+            <p className="text-[11px] text-slate-500">MRR novo</p>
+            <p className="text-xl font-semibold tabular-nums text-[#22C55E]">+{fmtCurto(totMrr)}{metaTotMrr > 0 && <span className="text-sm text-slate-500"> / {fmtCurto(metaTotMrr)}</span>}</p>
+          </div>
+        </div>
+      </div>
+
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="text-xs text-slate-400 border-b border-white/5">
+              <th className="text-left font-medium px-5 py-2.5">Segmento</th>
+              <th className="text-left font-medium px-3 py-2.5 w-[28%]">Clientes novos</th>
+              <th className="text-left font-medium px-3 py-2.5 w-[28%]">MRR novo</th>
+              <th className="text-right font-medium px-3 py-2.5">No funil</th>
+              <th className="text-right font-medium px-5 py-2.5">No ano</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-white/5">
+            {linhas.map(l => (
+              <tr key={l.seg} className="hover:bg-white/[0.02]">
+                <td className="px-5 py-3 font-medium whitespace-nowrap">{SEGMENTO_LABEL[l.seg]}</td>
+                <td className="px-3 py-3">
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <span className="tabular-nums font-semibold">{l.qtd}<span className="text-slate-500 font-normal"> {l.qtd === 1 ? 'cliente' : 'clientes'}</span></span>
+                    <MetaInline valor={l.metaQtd} onSalvar={v => onSalvar(`novos:${l.seg}`, v)}/>
+                  </div>
+                  <Progresso atual={l.qtd} meta={l.metaQtd}/>
+                </td>
+                <td className="px-3 py-3">
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <span className="tabular-nums font-semibold">+{fmtCurto(l.mrr)}</span>
+                    <MetaInline valor={l.metaMrr} dinheiro onSalvar={v => onSalvar(`mrr_novo:${l.seg}`, v)}/>
+                  </div>
+                  <Progresso atual={l.mrr} meta={l.metaMrr}/>
+                </td>
+                <td className="px-3 py-3 text-right tabular-nums text-slate-300">{l.funil || '—'}</td>
+                <td className="px-5 py-3 text-right tabular-nums text-slate-300">{l.anoQtd || '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="px-5 py-3 border-t border-white/5 flex items-center gap-2 flex-wrap text-xs">
+        <span className="text-slate-500">Fechados em <span className="capitalize">{rotuloMes(comp, true)}</span>:</span>
+        {doMes.length === 0 && <span className="text-slate-500">nenhum ainda</span>}
+        {doMes.map(f => (
+          <span key={f.empresa_id} className={`inline-flex items-center gap-1.5 pl-2.5 pr-1 py-1 rounded-lg border ${f.segmento ? 'border-white/10 bg-white/[0.03]' : 'border-amber-500/30 bg-amber-500/10'}`}>
+            <span className="font-medium text-white">{f.nome}</span>
+            <span className="text-slate-500">{dataBR(f.cliente_desde)}</span>
+            {f.valor_mensal > 0 && <span className="text-[#22C55E] tabular-nums">+{fmtCurto(f.valor_mensal)}</span>}
+            <select value={f.segmento || ''} onChange={e => onSegmento(f.empresa_id, e.target.value)}
+              className="bg-transparent text-slate-400 outline-none text-xs rounded px-1 hover:bg-white/5 cursor-pointer">
+              <option value="">sem segmento</option>
+              {SEGMENTOS.map(s => <option key={s} value={s}>{SEGMENTO_LABEL[s]}</option>)}
+            </select>
+          </span>
+        ))}
+        {semSeg.length > 0 && <span className="text-amber-400">— defina o segmento para contar na meta</span>}
+      </div>
+    </div>
+  );
+}
+
 function CampoMeta({ rotulo, ajuda, valor, onSalvar }: { rotulo: string; ajuda: string; valor: number | null; onSalvar: (v: number | null) => void }) {
   const [ed, setEd] = useState(false);
   const [v, setV] = useState('');
@@ -606,7 +746,7 @@ function Metas({ comp, mes, meta, onSalvar }: {
   return (
     <div className="bg-[#0F172A] border border-white/5 rounded-2xl p-5 h-full">
       <div className="flex items-center justify-between mb-1">
-        <p className="text-sm font-semibold flex items-center gap-1.5"><Target size={15} className="text-[#22C55E]"/> Metas e orçamento</p>
+        <p className="text-sm font-semibold flex items-center gap-1.5"><Target size={15} className="text-[#22C55E]"/> Metas financeiras e orçamento</p>
         <p className="text-[11px] text-slate-500">valem de <span className="capitalize">{rotuloMes(comp)}</span> em diante</p>
       </div>
       <div className="divide-y divide-white/5">

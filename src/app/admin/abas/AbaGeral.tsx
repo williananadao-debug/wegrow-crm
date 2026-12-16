@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react';
 import { Loader2, Save, Upload, Image as ImageIcon, Palette } from 'lucide-react';
 import { AbaProps, headersAuth } from './types';
 import { extrairCorDominante } from '@/lib/extrair-cor-logo';
+import { SEGMENTOS, SEGMENTO_LABEL } from '@/lib/segmentos';
 
 const PLANOS = ['essencial', 'pro', 'enterprise'];
 const STATUS_OPTS = ['trial', 'ativa', 'suspensa'];
@@ -12,6 +13,8 @@ export default function AbaGeral({ empresa, token, onAtualizado }: AbaProps) {
   const [nome, setNome] = useState(empresa.nome);
   const [plano, setPlano] = useState(empresa.plano);
   const [status, setStatus] = useState(empresa.status);
+  const [segmento, setSegmento] = useState(empresa.segmento || '');
+  const [clienteDesde, setClienteDesde] = useState(empresa.cliente_desde || '');
   const [logoUrl, setLogoUrl] = useState<string | null>(empresa.logo_url || null);
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [extraindoCor, setExtraindoCor] = useState(false);
@@ -23,6 +26,8 @@ export default function AbaGeral({ empresa, token, onAtualizado }: AbaProps) {
     setNome(empresa.nome);
     setPlano(empresa.plano);
     setStatus(empresa.status);
+    setSegmento(empresa.segmento || '');
+    setClienteDesde(empresa.cliente_desde || '');
     setLogoUrl(empresa.logo_url || null);
     setCorPrimaria(empresa.cor_primaria || '#22C55E');
     setCorSugerida(false);
@@ -35,7 +40,7 @@ export default function AbaGeral({ empresa, token, onAtualizado }: AbaProps) {
       const res = await fetch('/api/admin/empresas', {
         method: 'PATCH',
         headers: headersAuth(token),
-        body: JSON.stringify({ id: empresa.id, nome: nome.trim(), plano, status, modulos: empresa.modulos, cor_primaria: corPrimaria }),
+        body: JSON.stringify({ id: empresa.id, nome: nome.trim(), plano, status, modulos: empresa.modulos, cor_primaria: corPrimaria, segmento: segmento || null, cliente_desde: clienteDesde || null }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) { alert(json.erro || `Erro ao salvar (HTTP ${res.status}).`); return; }
@@ -127,6 +132,21 @@ export default function AbaGeral({ empresa, token, onAtualizado }: AbaProps) {
           <select value={status} onChange={e => setStatus(e.target.value)} className="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2.5 text-white text-sm font-bold outline-none">
             {STATUS_OPTS.map(s => <option key={s} value={s} className="bg-[#0B1120]">{STATUS_LABEL[s] || s}</option>)}
           </select>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-4">
+        <div>
+          <label className="text-xs font-semibold text-slate-500 mb-1 block">Segmento</label>
+          <select value={segmento} onChange={e => setSegmento(e.target.value)} className="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2.5 text-white text-sm font-bold outline-none">
+            <option value="" className="bg-[#0B1120]">— sem segmento —</option>
+            {SEGMENTOS.map(s => <option key={s} value={s} className="bg-[#0B1120]">{SEGMENTO_LABEL[s]}</option>)}
+          </select>
+        </div>
+        <div>
+          <label className="text-xs font-semibold text-slate-500 mb-1 block">Cliente desde</label>
+          <input type="date" value={clienteDesde} onChange={e => setClienteDesde(e.target.value)} className="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2.5 text-white text-sm font-bold outline-none [color-scheme:dark]"/>
+          <p className="text-[9px] text-slate-600 mt-1">Preenche sozinho quando vira cliente. Conta nas metas de clientes novos desse mês.</p>
         </div>
       </div>
 

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import { segmentoDeTexto } from '@/lib/segmentos';
 
 export const dynamic = 'force-dynamic';
 
@@ -50,7 +51,7 @@ export async function GET(request: Request) {
   const desde = comp(new Date(hoje.getFullYear(), hoje.getMonth() - 13, 1));
   const ate = comp(new Date(hoje.getFullYear(), hoje.getMonth() + 12, 1));
 
-  const [lanc, baixas, metas, pags, billing, empresas] = await Promise.all([
+  const [lanc, baixas, metas, pags, billing, empresas, prospects] = await Promise.all([
     db.from('wegrow_financeiro_lancamentos').select('*').order('data', { ascending: false }),
     db.from('wegrow_financeiro_baixas').select('*').gte('competencia', desde),
     db.from('wegrow_financeiro_metas').select('*').order('competencia', { ascending: true }),
@@ -59,7 +60,8 @@ export async function GET(request: Request) {
       .gte('competencia', desde).lte('competencia', ate)
       .not('status', 'in', '(DELETED,REFUNDED)'),
     db.from('clientes_wegrow').select('empresa_id, valor_mensal, proximo_vencimento, asaas_subscription_id, forma_pagamento'),
-    db.from('empresas').select('id, nome, status, modulos'),
+    db.from('empresas').select('id, nome, status, modulos, segmento, cliente_desde'),
+    db.from('wegrow_prospects').select('segmento, status'),
   ]);
 
   if (lanc.error?.code === '42P01') return NextResponse.json({ semTabela: true, itens: [] });
@@ -83,8 +85,27 @@ export async function GET(request: Request) {
     })
     .sort((a: any, b: any) => a.nome.localeCompare(b.nome));
 
+  // Fechamentos: empresas que viraram cliente (cliente_desde), com segmento e mensalidade —
+  // base das metas comerciais "x clientes novos por segmento".
+  const mensal = new Map((billing.data || []).map((b: any) => [b.empresa_id, Number(b.valor_mensal) || 0]));
+  const fechamentos = (empresas.data || [])
+    .filter((e: any) => e.cliente_desde && estagio(e) !== 'demo')
+    .map((e: any) => ({
+      empresa_id: e.id, nome: e.nome, segmento: e.segmento || null, cliente_desde: String(e.cliente_desde).slice(0, 10),
+      valor_mensal: mensal.get(e.id) || 0, estagio: estagio(e),
+    }));
+  // Funil da Prospecção por segmento (quem ainda não é cliente)
+  const funil: Record<string, number> = {};
+  for (const p of prospects.data || []) {
+    if (p.status === 'cliente' || p.status === 'descartado' || p.status === 'perdido') continue;
+    const seg = segmentoDeTexto(p.segmento) || 'sem';
+    funil[seg] = (funil[seg] || 0) + 1;
+  }
+
   return NextResponse.json({
     semTabela: false,
+    fechamentos,
+    funil,
     semV2,
     itens: lanc.data || [],
     baixas: baixas.data || [],

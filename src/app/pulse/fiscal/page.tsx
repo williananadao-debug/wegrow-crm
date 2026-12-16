@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect, useMemo, useCallback } from 'react';
-import { Loader2, Activity, Receipt, Search, X, Filter, FileText, FileCode2, Copy, Check, TrendingUp, TrendingDown, Plus, History, ListChecks, PenLine, Trash2, Wrench } from 'lucide-react';
+import { Loader2, Activity, Receipt, Search, X, Filter, FileText, FileCode2, Copy, Check, TrendingUp, TrendingDown, Plus, History, ListChecks, PenLine, Trash2, Wrench, Gift } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { abrirArquivo } from '@/lib/arquivoPrivado';
 import { usePulseAccess } from '../usePulseAccess';
@@ -213,7 +213,7 @@ export default function FiscalPage() {
   const [notaEmRevisao, setNotaEmRevisao] = useState<NotaFiscal | null>(null);
   const [verNotaId, setVerNotaId] = useState<number | null>(null);
   const [lancarNotaAberto, setLancarNotaAberto] = useState(false);
-  const [remessaAberta, setRemessaAberta] = useState(false);
+  const [remessaAberta, setRemessaAberta] = useState<false | 'conserto' | 'brinde'>(false);
   const [buscandoHistorico, setBuscandoHistorico] = useState(false);
   const [resultadoHistorico, setResultadoHistorico] = useState<string | null>(null);
   const [buscandoHistoricoSaida, setBuscandoHistoricoSaida] = useState(false);
@@ -399,8 +399,13 @@ export default function FiscalPage() {
             </button>
           )}
           {isDiretor && temIntegracao && (
-            <button onClick={() => setRemessaAberta(true)} title="Nota avulsa de remessa para conserto / garantia (CFOP 5915/6915)" className="inline-flex items-center gap-2 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-300 px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-widest transition-all">
+            <button onClick={() => setRemessaAberta('conserto')} title="Nota avulsa de remessa para conserto / garantia (CFOP 5915/6915)" className="inline-flex items-center gap-2 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-300 px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-widest transition-all">
               <Wrench size={14} /> Remessa p/ conserto
+            </button>
+          )}
+          {isDiretor && temIntegracao && (
+            <button onClick={() => setRemessaAberta('brinde')} title="Nota avulsa de remessa em bonificação, doação ou brinde (CFOP 5910/6910), sem cobrança" className="inline-flex items-center gap-2 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-300 px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-widest transition-all">
+              <Gift size={14} /> Brinde
             </button>
           )}
           <button onClick={() => setLancarNotaAberto(true)} className="inline-flex items-center gap-2 bg-purple-500 hover:bg-purple-600 text-white px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-widest transition-all">
@@ -541,8 +546,8 @@ export default function FiscalPage() {
                     {STATUS_NF_FALHA.includes(n.status) && motivoRecusaNf(n.observacao) && (
                       <p className="mt-1.5 text-[11px] text-red-300 bg-red-500/10 border border-red-500/20 rounded-lg px-2.5 py-1.5 leading-snug">
                         <b>Motivo da recusa:</b> {motivoRecusaNf(n.observacao)}
-                        <span className="block text-red-300/70 mt-0.5">{n.ref_focus_nfe?.startsWith('nfrc')
-                          ? 'Corrija e emita de novo pelo botão "Remessa p/ conserto".'
+                        <span className="block text-red-300/70 mt-0.5">{n.ref_focus_nfe?.startsWith('nfrc') || n.ref_focus_nfe?.startsWith('nfrb')
+                          ? `Corrija e emita de novo pelo botão "${n.ref_focus_nfe.startsWith('nfrb') ? 'Brinde' : 'Remessa p/ conserto'}".`
                           : 'Corrija e emita de novo pela venda (Nova Venda → Histórico → venda → Emitir NF).'}</span>
                       </p>
                     )}
@@ -629,6 +634,7 @@ export default function FiscalPage() {
 
       {remessaAberta && (
         <RemessaConsertoModal
+          tipo={remessaAberta}
           onFechar={() => setRemessaAberta(false)}
           onEmitida={() => { setRemessaAberta(false); carregar(); setTimeout(carregar, 5000); }}
         />

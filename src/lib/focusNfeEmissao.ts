@@ -267,6 +267,7 @@ export function naturezaPorCfop(cfop: string) {
   if (cfop === '5922' || cfop === '6922') return 'Lançamento efetuado para entrega futura';
   if (cfop === '5116' || cfop === '6116') return 'Remessa de mercadoria em venda para entrega futura';
   if (cfop === '5915' || cfop === '6915') return 'Remessa para conserto';
+  if (cfop === '5910' || cfop === '6910') return 'Remessa em bonificação, doação ou brinde';
   if (['5101', '6101', '6107'].includes(cfop)) return 'Venda de produção do estabelecimento';
   if (['5102', '6102', '6108'].includes(cfop)) return 'Venda de mercadoria adquirida de terceiros';
   return 'Complemento de valor';
@@ -296,6 +297,25 @@ export function montarPayloadRemessaConserto(params: {
     modalidade_frete: params.modalidadeFrete,
     informacoes_adicionais_contribuinte: juntarInfo(base.informacoes_adicionais_contribuinte, params.observacao),
     ...(params.chaveReferenciada ? { notas_referenciadas: [{ chave_nfe: params.chaveReferenciada }] } : {}),
+    items: itensPayload(params.itens, cfop, { csosn: '400', aliquotaCredito: null }),
+  };
+}
+
+// NF avulsa de REMESSA EM BONIFICAÇÃO, DOAÇÃO OU BRINDE: CFOP 5910 (dentro do estado) / 6910
+// (outro estado), CSOSN 400 — sem cobrança e sem receita (não entra no faturamento do Simples).
+// Valor do item = custo de aquisição/produção. Destinatário pode ser PF ou PJ.
+export function montarPayloadRemessaBrinde(params: {
+  emitente: EmitenteFiscal; destinatario: DestinatarioFiscal; itens: ItemFiscal[];
+  observacao?: string | null; modalidadeFrete: ModalidadeFrete;
+}) {
+  const cfop = params.emitente.uf === params.destinatario.uf ? '5910' : '6910';
+  const base = baseComum(params.emitente, params.destinatario);
+  return {
+    ...base,
+    natureza_operacao: 'Remessa em bonificação, doação ou brinde',
+    presenca_comprador: 0,
+    modalidade_frete: params.modalidadeFrete,
+    informacoes_adicionais_contribuinte: juntarInfo(base.informacoes_adicionais_contribuinte, params.observacao || 'Remessa de brinde sem cobrança. Operação não constitui receita.'),
     items: itensPayload(params.itens, cfop, { csosn: '400', aliquotaCredito: null }),
   };
 }

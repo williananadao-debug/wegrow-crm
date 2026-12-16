@@ -1,3 +1,4 @@
+import { aalDoToken } from '@/lib/mfa';
 import { NextResponse } from 'next/server';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabaseAdmin } from '@/lib/acessoEmpresa';
@@ -19,7 +20,7 @@ async function atendente(request: Request, db: SupabaseClient): Promise<Atendent
   if (!token) return null;
   const { data: { user } } = await db.auth.getUser(token);
   if (!user?.email) return null;
-  if (ADMIN_EMAILS.includes(user.email)) return { email: user.email, nome: 'Suporte WeGrow', tipo: 'wegrow', parceiroId: null };
+  if (ADMIN_EMAILS.includes(user.email) && aalDoToken(token) === 'aal2') return { email: user.email, nome: 'Suporte WeGrow', tipo: 'wegrow', parceiroId: null };
   const { data: v } = await db.from('parceiro_usuarios').select('nome, parceiro:parceiro_id(id, nome, ativo)')
     .eq('email', user.email.toLowerCase()).limit(1).maybeSingle();
   const p = (v as any)?.parceiro;

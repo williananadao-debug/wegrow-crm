@@ -62,6 +62,8 @@ const nextConfig = {
           { key: 'X-Frame-Options', value: 'SAMEORIGIN' }, // ninguém embute o app em iframe (clickjacking)
           { key: 'Content-Security-Policy', value: "frame-ancestors 'self'" },
           { key: 'X-Content-Type-Options', value: 'nosniff' },
+          // Navegador só fala com o site por HTTPS (2 anos), inclusive subdomínios.
+          { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           // Câmera (leitor de código), microfone (áudio OPEC) e localização (check-in) só no próprio site.
           { key: 'Permissions-Policy', value: 'camera=(self), microphone=(self), geolocation=(self), payment=(), usb=()' },

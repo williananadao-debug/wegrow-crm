@@ -1,3 +1,4 @@
+import { aalDoToken } from '@/lib/mfa';
 import { NextResponse } from 'next/server';
 import { registrarAuditoria } from '@/lib/auditoria';
 import { supabaseAdmin, resetarSenhaDiretor } from '@/lib/acessoEmpresa';
@@ -10,7 +11,7 @@ async function verificarAdmin(request: Request) {
   const token = request.headers.get('authorization')?.replace('Bearer ', '');
   if (!token) return null;
   const { data: { user } } = await supabaseAdmin().auth.getUser(token);
-  if (!user || !ADMIN_EMAILS.includes(user.email || '')) return null;
+  if (!user || !ADMIN_EMAILS.includes(user.email || '') || aalDoToken(token) !== 'aal2') return null;
   return user;
 }
 

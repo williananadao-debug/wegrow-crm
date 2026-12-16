@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/lib/contexts/AuthContext';
+import MfaGate from './MfaGate';
 import { LayoutDashboard, Target, Wallet, BarChart2, Handshake, Sparkles, Radio, Receipt, Repeat, LifeBuoy, Megaphone } from 'lucide-react';
 
 const ADMIN_EMAILS = (process.env.NEXT_PUBLIC_ADMIN_EMAILS || '').split(',').map(e => e.trim());
@@ -62,7 +63,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           </div>
         </div>
       )}
-      {children}
+      {isAdmin ? <MfaGate>{children}</MfaGate> : children}
     </>
   );
 }

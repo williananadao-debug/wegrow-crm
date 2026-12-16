@@ -1,3 +1,4 @@
+import { timingSafeEqual } from 'crypto';
 import { createClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
 
@@ -8,8 +9,11 @@ const admin = createClient(
 );
 
 export async function GET(req: Request) {
-  const { searchParams } = new URL(req.url);
-  if (searchParams.get('token') !== process.env.TOKEN_INTEGRACAO_OPEC) {
+  // Chave só no cabeçalho (x-token ou Authorization: Bearer) — no endereço (?token=) ela ficava
+  // gravada em histórico, logs e cabeçalho Referer. Sem chave configurada, rota fechada.
+  const esperado = process.env.TOKEN_INTEGRACAO_OPEC || '';
+  const recebido = req.headers.get('x-token') || req.headers.get('authorization')?.replace(/^Bearer\s+/i, '') || '';
+  if (!esperado || recebido.length !== esperado.length || !timingSafeEqual(Buffer.from(recebido), Buffer.from(esperado))) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 

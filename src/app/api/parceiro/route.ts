@@ -1,3 +1,4 @@
+import { aalDoToken } from '@/lib/mfa';
 import { NextResponse } from 'next/server';
 import { SupabaseClient } from '@supabase/supabase-js';
 import { supabaseAdmin, criarEmpresaComDiretor, gerarLinkEntrarComo, resetarSenhaDiretor } from '@/lib/acessoEmpresa';
@@ -25,7 +26,7 @@ async function parceiroDaRequisicao(request: Request, db: SupabaseClient): Promi
   atorDaRequisicao.set(request, user.email);
 
   const pedido = new URL(request.url).searchParams.get('parceiro_id');
-  if (pedido && ADMIN_EMAILS.includes(user.email)) {
+  if (pedido && ADMIN_EMAILS.includes(user.email) && aalDoToken(token) === 'aal2') {
     // '*' (e não a lista de colunas): funciona antes e depois das migrations de cobrança/marca
     const { data } = await db.from('parceiros').select('*').eq('id', pedido).maybeSingle();
     return data ? { id: data.id, nome: data.nome, logo_url: data.logo_url, comissao_pct: Number(data.comissao_pct), recebe_split: !!data.asaas_wallet_id } : null;

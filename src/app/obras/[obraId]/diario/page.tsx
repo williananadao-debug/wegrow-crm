@@ -1,4 +1,6 @@
 "use client";
+import { abrirArquivo } from '@/lib/arquivoPrivado';
+import ImgPrivada from '@/components/ImgPrivada';
 import { useState, useEffect, useRef } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
@@ -175,8 +177,8 @@ export default function DiarioObraPage() {
               {entrada.fotos?.length > 0 && (
                 <div className="flex flex-wrap gap-2">
                   {entrada.fotos.map((f, i) => (
-                    <a key={i} href={f.url} target="_blank" rel="noopener noreferrer" className="block w-20 h-20 rounded-lg overflow-hidden border border-white/10 hover:border-orange-500/50 transition-all">
-                      <img src={f.url} alt={f.nome} className="w-full h-full object-cover" />
+                    <a key={i} href={f.url} target="_blank" rel="noopener noreferrer" onClick={e => abrirArquivo(f.url, e)} className="block w-20 h-20 rounded-lg overflow-hidden border border-white/10 hover:border-orange-500/50 transition-all">
+                      <ImgPrivada src={f.url} alt={f.nome} className="w-full h-full object-cover" />
                     </a>
                   ))}
                 </div>

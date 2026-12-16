@@ -1,3 +1,4 @@
+import { aalDoToken } from '@/lib/mfa';
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { gerarContratoWegrowBuffer } from '@/lib/contract-wegrow-pdf';
@@ -37,7 +38,7 @@ async function verificarAdmin(request: Request) {
   if (!token) return null;
   const db = supabaseAdmin();
   const { data: { user } } = await db.auth.getUser(token);
-  if (!user || !ADMIN_EMAILS.includes(user.email || '')) return null;
+  if (!user || !ADMIN_EMAILS.includes(user.email || '') || aalDoToken(token) !== 'aal2') return null;
   return user;
 }
 

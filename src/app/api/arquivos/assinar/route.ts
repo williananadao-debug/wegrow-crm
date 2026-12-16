@@ -6,7 +6,7 @@ import { createClient } from '@supabase/supabase-js';
 // sai link para quem é da empresa dona do arquivo.
 export const dynamic = 'force-dynamic';
 
-const PRIVADOS = new Set(['contratos', 'notas-fiscais']);
+const PRIVADOS = new Set(['contratos', 'notas-fiscais', 'visitas', 'obras-arquivos']);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function admin() {

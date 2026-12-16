@@ -1,4 +1,5 @@
 "use client";
+import { abrirArquivo } from '@/lib/arquivoPrivado';
 import { useState, useEffect, useRef } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
@@ -109,7 +110,7 @@ export default function ArgusDocumentosObraPage() {
                     {CATEGORIA_DOCUMENTO_LABELS[doc.categoria]} · {fmtTamanhoArquivo(doc.tamanho_bytes)} · {fmtData(doc.created_at)}
                   </p>
                 </div>
-                <a href={doc.arquivo_url} target="_blank" rel="noopener noreferrer" className="p-2 text-[#9a958a] hover:text-[#d9861c] hover:bg-[#faf7f2] rounded-lg flex-shrink-0"><Download size={16} /></a>
+                <a href={doc.arquivo_url} target="_blank" rel="noopener noreferrer" onClick={e => abrirArquivo(doc.arquivo_url, e)} className="p-2 text-[#9a958a] hover:text-[#d9861c] hover:bg-[#faf7f2] rounded-lg flex-shrink-0"><Download size={16} /></a>
                 {isLideranca && (
                   <button onClick={() => excluir(doc)} disabled={excluindo === doc.id} className="p-2 text-[#9a958a] hover:text-[#d63f3f] hover:bg-[#faf7f2] rounded-lg flex-shrink-0 disabled:opacity-50">
                     {excluindo === doc.id ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} />}

@@ -1,4 +1,6 @@
 "use client";
+import { abrirArquivo } from '@/lib/arquivoPrivado';
+import ImgPrivada from '@/components/ImgPrivada';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import {
@@ -1355,8 +1357,8 @@ export default function VisitasPage() {
 
             <div className="p-6 space-y-4 overflow-y-auto custom-scrollbar flex-1">
               {visitaDetalhe.foto_url && (
-                <a href={visitaDetalhe.foto_url} target="_blank" rel="noopener noreferrer">
-                  <img src={visitaDetalhe.foto_url} alt="Foto da visita" className="w-full max-h-80 object-cover rounded-2xl border border-white/10 hover:border-blue-500/50 transition-all" />
+                <a href={visitaDetalhe.foto_url} target="_blank" rel="noopener noreferrer" onClick={e => abrirArquivo(visitaDetalhe.foto_url!, e)}>
+                  <ImgPrivada src={visitaDetalhe.foto_url} alt="Foto da visita" className="w-full max-h-80 object-cover rounded-2xl border border-white/10 hover:border-blue-500/50 transition-all" />
                 </a>
               )}
 

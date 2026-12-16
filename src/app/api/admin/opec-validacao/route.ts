@@ -1,3 +1,4 @@
+import { aalDoToken } from '@/lib/mfa';
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { montarPacotesOpec, STATUS_PADRAO_OPEC } from '@/lib/opecPacotes';
@@ -15,7 +16,7 @@ const db = () => createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env
 export async function GET(request: Request) {
   const token = request.headers.get('authorization')?.replace('Bearer ', '');
   const { data: { user } } = token ? await db().auth.getUser(token) : { data: { user: null } };
-  if (!user || !ADMIN_EMAILS.includes(user.email || '')) return NextResponse.json({ erro: 'Acesso negado.' }, { status: 403 });
+  if (!user || !ADMIN_EMAILS.includes(user.email || '') || aalDoToken(token) !== 'aal2') return NextResponse.json({ erro: 'Acesso negado.' }, { status: 403 });
 
   const sp = new URL(request.url).searchParams;
   const empresa = sp.get('empresa');

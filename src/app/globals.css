@@ -196,6 +196,17 @@ html[data-theme="light"] [data-shell] .bg-white\/5.border,
 html[data-theme="light"] [data-shell] .bg-white\/\[0\.02\].border,
 html[data-theme="light"] [data-shell] .bg-white\/\[0\.03\].border,
 html[data-theme="light"] [data-shell] .bg-white\/\[0\.04\].border { box-shadow: var(--lt-shadow-card); }
+/* Demais variações translúcidas usadas como cartão (indicadores dos Chamados etc.) */
+html[data-theme="light"] [data-shell] [class*="bg-[#1E293B]/"].border:not(.fixed),
+html[data-theme="light"] [data-shell] .bg-white\/\[0\.05\].border,
+html[data-theme="light"] [data-shell] .bg-white\/\[0\.06\].border {
+  background-color: var(--lt-surface) !important;
+  box-shadow: var(--lt-shadow-card);
+}
+/* Campos de formulário com fundo escuro/translúcido → branco, como em qualquer painel claro */
+html[data-theme="light"] [data-shell] :is(input, textarea, select):not([type="checkbox"]):not([type="radio"]):not([type="range"]):is([class*="bg-white/"], [class*="bg-black/"], [class*="bg-[#0"], [class*="bg-[#1"], [class*="bg-slate-"]) {
+  background-color: var(--lt-surface) !important;
+}
 /* Cartão dentro de cartão (linha de lista, item de fila) não precisa de sombra própria */
 html[data-theme="light"] [data-shell] .border .bg-white\/5.border,
 html[data-theme="light"] [data-shell] .border .bg-white\/\[0\.02\].border,

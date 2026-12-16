@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect, useRef } from 'react';
-import { Loader2, Radio, Send, Sparkles, CheckCircle2, ExternalLink, Trash2, MessageCircle, Download } from 'lucide-react';
+import { Loader2, Radio, Send, Sparkles, CheckCircle2, ExternalLink, MessageCircle, Download, History, Plus, X } from 'lucide-react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/contexts/AuthContext';
@@ -9,6 +9,35 @@ type Mensagem = { role: 'user' | 'assistant'; content: string; propostas?: Propo
 type ItemProposta = { produto: string; especificacao?: string; emissora?: string; quantidade: number; valor_unitario: number };
 type PropostaResposta = { titulo: string; corpo: string; itens?: ItemProposta[]; valor_total?: number };
 type ClienteInfo = { id: number; nome_empresa: string; telefone?: string | null; cidade?: string | null; cnpj?: string | null };
+
+// Histórico do Max: guardado no próprio aparelho, por usuário — as 15 conversas mais recentes
+// dos últimos 30 dias. Ao modelo vão só as últimas 30 mensagens (conversa retomada não fica
+// cara nem lenta).
+type Conversa = { id: string; titulo: string; atualizada: number; mensagens: Mensagem[]; leadsCriados: Record<string, number> };
+const MAX_CONVERSAS = 15;
+const DIAS_HISTORICO = 30;
+const MSGS_PARA_MODELO = 30;
+const chaveHistorico = (userId: string) => `wegrow_max_conversas_${userId}`;
+function lerHistorico(userId: string): Conversa[] {
+  try {
+    const lista: Conversa[] = JSON.parse(localStorage.getItem(chaveHistorico(userId)) || '[]');
+    const limite = Date.now() - DIAS_HISTORICO * 86400000;
+    return lista.filter(c => c.atualizada >= limite && c.mensagens?.length).sort((a, b) => b.atualizada - a.atualizada).slice(0, MAX_CONVERSAS);
+  } catch { return []; }
+}
+function gravarHistorico(userId: string, lista: Conversa[]) {
+  try { localStorage.setItem(chaveHistorico(userId), JSON.stringify(lista.slice(0, MAX_CONVERSAS))); } catch { /* armazenamento cheio: segue sem histórico */ }
+}
+const tituloDe = (msgs: Mensagem[]) => {
+  const emp = msgs.find(m => m.empresa)?.empresa;
+  const primeira = msgs.find(m => m.role === 'user')?.content || 'Conversa';
+  return (emp ? `${emp} — ` : '') + (primeira.length > 60 ? primeira.slice(0, 60) + '…' : primeira);
+};
+const quandoFoi = (t: number) => {
+  const d = new Date(t), hoje = new Date();
+  const mesmoDia = d.toDateString() === hoje.toDateString();
+  return mesmoDia ? d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+};
 
 const SUGESTOES = [
   'Quero montar uma proposta pra um cliente novo',
@@ -36,6 +65,42 @@ export default function MaxPage() {
   const [baixandoPptx, setBaixandoPptx] = useState<number | null>(null);
   const [erroPptx, setErroPptx] = useState<string | null>(null);
   const fimRef = useRef<HTMLDivElement>(null);
+  const [historico, setHistorico] = useState<Conversa[]>([]);
+  const [conversaId, setConversaId] = useState<string | null>(null);
+  const [mostrarHistorico, setMostrarHistorico] = useState(false);
+  const acabouDeAbrir = useRef(false);
+
+  useEffect(() => { if (user?.id) setHistorico(lerHistorico(user.id)); }, [user?.id]);
+
+  // Grava a conversa atual no histórico sempre que muda (depois que o Max responde).
+  useEffect(() => {
+    if (!user?.id || enviando || mensagens.length === 0) return;
+    if (acabouDeAbrir.current) { acabouDeAbrir.current = false; return; }
+    const id = conversaId || `c${Date.now()}`;
+    if (!conversaId) setConversaId(id);
+    setHistorico(prev => {
+      const nova: Conversa = { id, titulo: tituloDe(mensagens), atualizada: Date.now(), mensagens, leadsCriados };
+      const lista = [nova, ...prev.filter(c => c.id !== id)];
+      gravarHistorico(user.id, lista);
+      return lista.slice(0, MAX_CONVERSAS);
+    });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mensagens, leadsCriados, enviando]);
+
+  const novaConversa = () => {
+    setMensagens([]); setErro(null); setLeadsCriados({}); setConfirmacao({}); setTelefonesCliente({});
+    setConversaId(null); setMostrarHistorico(false);
+  };
+  const abrirConversa = (c: Conversa) => {
+    acabouDeAbrir.current = true;
+    setMensagens(c.mensagens); setLeadsCriados(c.leadsCriados || {}); setConfirmacao({}); setTelefonesCliente({});
+    setErro(null); setConversaId(c.id); setMostrarHistorico(false);
+  };
+  const apagarConversa = (id: string) => {
+    if (!user?.id) return;
+    setHistorico(prev => { const lista = prev.filter(c => c.id !== id); gravarHistorico(user.id, lista); return lista; });
+    if (id === conversaId) novaConversa();
+  };
 
   useEffect(() => { fimRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [mensagens, enviando]);
 
@@ -57,6 +122,13 @@ export default function MaxPage() {
     return parcial || null;
   };
 
+  // Últimas N mensagens, começando sempre por uma do vendedor (o modelo exige essa ordem).
+  const paraModelo = (msgs: Mensagem[]) => {
+    let ult = msgs.slice(-MSGS_PARA_MODELO);
+    while (ult.length && ult[0].role !== 'user') ult = ult.slice(1);
+    return ult.map(m => ({ role: m.role, content: m.content }));
+  };
+
   const enviar = async (texto?: string) => {
     const conteudo = (texto ?? input).trim();
     if (!conteudo || enviando) return;
@@ -71,7 +143,7 @@ export default function MaxPage() {
       const res = await fetch('/api/max/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
-        body: JSON.stringify({ mensagens: novaHistoria.map(m => ({ role: m.role, content: m.content })) }),
+        body: JSON.stringify({ mensagens: paraModelo(novaHistoria) }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || 'Erro ao falar com o Max.');
@@ -230,12 +302,44 @@ export default function MaxPage() {
 
   return (
     <div className="md:p-8 pb-20 text-white flex flex-col h-[calc(100vh-2rem)] md:h-screen max-w-3xl mx-auto">
-      <header className="mb-4 flex-shrink-0">
-        <h1 className="text-2xl md:text-4xl font-black tracking-tighter uppercase italic text-rose-400 flex items-center gap-2 md:gap-3">
-          <Radio className="w-6 h-6 md:w-8 md:h-8 shrink-0" /> Max
-        </h1>
-        <p className="hidden md:block text-slate-500 text-xs font-bold uppercase tracking-widest mt-1">Consultor de vendas — Demais FM</p>
+      <header className="mb-4 flex-shrink-0 flex items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl md:text-4xl font-black tracking-tighter uppercase italic text-rose-400 flex items-center gap-2 md:gap-3">
+            <Radio className="w-6 h-6 md:w-8 md:h-8 shrink-0" /> Max
+          </h1>
+          <p className="hidden md:block text-slate-500 text-xs font-bold uppercase tracking-widest mt-1">Consultor de vendas — Demais FM</p>
+        </div>
+        <div className="flex items-center gap-2 flex-shrink-0">
+          {mensagens.length > 0 && (
+            <button onClick={novaConversa} className="flex items-center gap-1.5 bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 px-3 py-2 rounded-xl text-[11px] font-bold">
+              <Plus size={14} /> Nova
+            </button>
+          )}
+          <button onClick={() => setMostrarHistorico(v => !v)} className={`flex items-center gap-1.5 border px-3 py-2 rounded-xl text-[11px] font-bold transition-colors ${mostrarHistorico ? 'bg-rose-500/15 border-rose-500/40 text-rose-300' : 'bg-white/5 hover:bg-white/10 border-white/10 text-slate-300'}`}>
+            <History size={14} /> Conversas{historico.length > 0 && <span className="text-slate-500">({historico.length})</span>}
+          </button>
+        </div>
       </header>
+
+      {mostrarHistorico && (
+        <div className="mb-4 flex-shrink-0 bg-[#0F172A] border border-white/10 rounded-2xl overflow-hidden max-h-[45vh] overflow-y-auto">
+          <div className="px-4 py-2.5 border-b border-white/5 flex items-center justify-between">
+            <p className="text-xs font-bold text-slate-300">Conversas recentes</p>
+            <p className="text-[10px] text-slate-500">ficam neste aparelho por {DIAS_HISTORICO} dias</p>
+          </div>
+          {historico.length === 0 ? (
+            <p className="text-slate-500 text-xs text-center py-6">Nenhuma conversa guardada ainda.</p>
+          ) : historico.map(c => (
+            <div key={c.id} className={`flex items-center gap-2 px-4 py-2.5 border-b border-white/5 last:border-0 hover:bg-white/[0.03] ${c.id === conversaId ? 'bg-rose-500/5' : ''}`}>
+              <button onClick={() => abrirConversa(c)} className="flex-1 min-w-0 text-left">
+                <p className="text-sm text-white truncate">{c.titulo}</p>
+                <p className="text-[10px] text-slate-500">{quandoFoi(c.atualizada)} · {c.mensagens.length} mensagens{Object.keys(c.leadsCriados || {}).length > 0 && ' · lead criado'}</p>
+              </button>
+              <button onClick={() => apagarConversa(c.id)} title="Apagar conversa" className="p-1.5 text-slate-600 hover:text-red-400 rounded-lg"><X size={14} /></button>
+            </div>
+          ))}
+        </div>
+      )}
 
       <div className="flex-1 overflow-y-auto space-y-4 pb-4">
         {mensagens.length === 0 && (
@@ -379,11 +483,6 @@ export default function MaxPage() {
       </div>
 
       <div className="flex-shrink-0 flex items-center gap-2 bg-[#0F172A] border border-white/10 rounded-2xl p-2">
-        {mensagens.length > 0 && (
-          <button onClick={() => { setMensagens([]); setErro(null); setLeadsCriados({}); setConfirmacao({}); setTelefonesCliente({}); }} title="Nova conversa" className="p-2.5 text-slate-400 hover:text-rose-400 hover:bg-white/5 rounded-xl transition-colors flex-shrink-0">
-            <Trash2 size={18} />
-          </button>
-        )}
         <input
           value={input}
           onChange={e => setInput(e.target.value)}

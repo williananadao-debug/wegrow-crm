@@ -1,4 +1,5 @@
 "use client";
+
 import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   MapPin, Plus, X, CheckCircle2, Clock, Zap,
@@ -17,6 +18,9 @@ import BotaoDitado, { juntarTexto } from '@/components/BotaoDitado';
 import { useUnidades } from '@/lib/useUnidades';
 import { geocodificarParadas, type ParadaGeo } from '@/lib/geocode';
 import { normalizarTexto, parsePalavrasChave, textoBuscavel, destacar } from './palavrasChave';
+
+// Celular/tablet (tela de toque): usado para não forçar foco automático em campos.
+const ehToque = () => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
 
 const RelatorioVisitas = dynamic(() => import('./RelatorioVisitas'), { ssr: false });
 
@@ -480,6 +484,8 @@ export default function VisitasPage() {
   }
 
   function abrirModalNovaVisita() {
+    // Tira o foco de quem abriu o modal (botão), para o teclado não abrir/fechar sozinho no celular
+    (document.activeElement as HTMLElement | null)?.blur?.();
     setEmpresaVisita('');
     setTelefone('');
     setUnidadeVisita(perfil?.unidade || (unidades.length === 1 ? unidades[0].nome : ''));
@@ -1102,8 +1108,11 @@ export default function VisitasPage() {
 
       {/* MODAL: NOVA VISITA */}
       {isModalOpen && (
-        <div className="fixed inset-0 bg-black/90 backdrop-blur-sm z-[9999] flex items-center justify-center p-4">
-          <div className="bg-[#0B1120] border border-blue-500/30 w-full max-w-md rounded-[32px] shadow-2xl flex flex-col animate-in zoom-in-95 max-h-[90dvh]">
+        // No celular o modal fica no topo (não centralizado) e o campo tocado rola para cima do
+        // teclado: centralizado, ele era espremido quando o teclado abria.
+        <div className="fixed inset-0 bg-black/90 backdrop-blur-sm z-[9999] flex items-start sm:items-center justify-center p-3 sm:p-4"
+          onFocusCapture={e => { const el = e.target as HTMLElement; if (ehToque() && /INPUT|TEXTAREA/.test(el.tagName)) setTimeout(() => el.scrollIntoView({ block: 'center', behavior: 'smooth' }), 350); }}>
+          <div className="bg-[#0B1120] border border-blue-500/30 w-full max-w-md rounded-[32px] shadow-2xl flex flex-col animate-in zoom-in-95 max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh]">
             <div className="p-6 border-b border-white/10 flex justify-between items-center bg-blue-500/5 rounded-t-[32px] flex-shrink-0">
               <h2 className="text-xl font-black uppercase italic tracking-tighter text-blue-400 flex items-center gap-2">
                 <MapPin size={22} /> Registrar Visita
@@ -1131,8 +1140,12 @@ export default function VisitasPage() {
                 </label>
                 <div className="relative">
                   <input
-                    autoFocus
-                    className="w-full bg-black/50 border border-white/10 rounded-xl px-4 py-3 text-white text-sm font-medium outline-none focus:border-blue-500 transition-colors"
+                    // Foco automático só no computador: no celular ele disputava o foco com o pedido
+                    // de localização (janela do sistema) e o teclado abria e recolhia em seguida.
+                    autoFocus={!ehToque()}
+                    autoComplete="off"
+                    enterKeyHint="next"
+                    className="w-full bg-black/50 border border-white/10 rounded-xl px-4 py-3 text-white text-base sm:text-sm font-medium outline-none focus:border-blue-500 transition-colors"
                     placeholder="Ex: João Silva, Loja ABC..."
                     value={empresaVisita}
                     onChange={e => { setEmpresaVisita(e.target.value); setClienteVisitaSelecionado(null); setClienteVisitaSelecionadoId(null); }}

@@ -260,7 +260,7 @@ export default function FinanceiroPage() {
                 </div>
 
                 {/* A receber / A pagar */}
-                <div className="grid lg:grid-cols-2 gap-4 mb-5">
+                <div className="grid lg:grid-cols-2 gap-4 mb-5 items-start">
                   <Lista titulo="A receber" total={mes.receitaPrevista} feito={mes.receitaRecebida} rotuloFeito="recebido" vazio="Nada a receber neste mês.">
                     {mes.receber.map(i => (
                       <LinhaReceber key={i.chave} item={i}
@@ -365,7 +365,7 @@ function LancamentoRapido({ refDescricao, comp, compHoje, conhecidas, onLancar }
   };
 
   return (
-    <form onSubmit={enviar} className="bg-[#0F172A] border border-white/10 rounded-2xl p-2 mb-5 flex flex-wrap items-center gap-2">
+    <form onSubmit={enviar} className="bg-[#0F172A] border border-white/10 rounded-2xl p-2 mb-5 flex flex-wrap xl:flex-nowrap items-center gap-1.5">
       <div className="flex items-center bg-white/5 rounded-xl p-0.5 shrink-0">
         <button type="button" onClick={() => { setTipo('saida'); setCategoria('ferramenta'); }}
           className={`px-3 py-2 rounded-lg text-xs font-semibold transition-colors ${tipo === 'saida' ? 'bg-red-500 text-white' : 'text-slate-400 hover:text-white'}`}>− Despesa</button>
@@ -373,13 +373,13 @@ function LancamentoRapido({ refDescricao, comp, compHoje, conhecidas, onLancar }
           className={`px-3 py-2 rounded-lg text-xs font-semibold transition-colors ${tipo === 'entrada' ? 'bg-[#22C55E] text-[#0B1120]' : 'text-slate-400 hover:text-white'}`}>+ Receita</button>
       </div>
       <input ref={refDescricao} list="fin-descricoes" value={descricao} onChange={e => escolherDescricao(e.target.value)}
-        placeholder={tipo === 'saida' ? 'O que você pagou? ex: Vercel, almoço cliente…' : 'O que entrou? ex: implantação Bertotti…'}
-        className="flex-1 min-w-[220px] bg-transparent px-3 py-2 text-sm text-white outline-none placeholder:text-slate-500"/>
+        placeholder={tipo === 'saida' ? 'O que você pagou?' : 'O que entrou?'}
+        className="flex-1 min-w-[150px] bg-transparent px-2 py-2 text-sm text-white outline-none placeholder:text-slate-500"/>
       <datalist id="fin-descricoes">{[...conhecidas.keys()].map(d => <option key={d} value={d}/>)}</datalist>
       <div className="flex items-center bg-white/5 border border-white/10 rounded-xl px-3 shrink-0">
         <span className="text-xs text-slate-500">R$</span>
         <input inputMode="decimal" value={valor} onChange={e => setValor(e.target.value.replace(/[^\d.,]/g, ''))} placeholder="0,00"
-          className="w-24 bg-transparent px-2 py-2 text-sm text-white font-medium tabular-nums outline-none text-right"/>
+          className="w-20 bg-transparent px-1.5 py-2 text-sm text-white font-medium tabular-nums outline-none text-right"/>
       </div>
       <select value={categoria} onChange={e => setCategoria(e.target.value)} className="bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-sm text-white outline-none shrink-0">
         {cats.map(c => <option key={c} value={c}>{CAT_LABEL[c]}</option>)}

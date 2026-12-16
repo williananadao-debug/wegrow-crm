@@ -121,55 +121,184 @@ body {
    O sistema foi desenhado no escuro com classes fixas (bg-[#0F172A], text-white, border-white/10…).
    Em vez de reescrever cada tela, o tema claro troca essas classes por equivalentes claros, só
    dentro da casca logada ([data-shell]) — páginas públicas, propostas e apps de cliente não mudam.
-   Botões coloridos (bg-red-500 text-white etc.) continuam com texto branco: a troca de text-white
-   só vale em elemento sem fundo próprio ou com fundo escuro/neutro do tema. */
-html[data-theme="light"] body { background-color: #EEF2F7; }
-html[data-theme="light"] [data-shell] { color-scheme: light; color: #0F172A; }
 
-/* Fundos */
+   16/12/2026 — refeito em cima de tokens, pelo mesmo raciocínio dos painéis claros de
+   Linear, Vercel (Geist), Stripe e Attio:
+   1. Fundo da página quase branco e NEUTRO (sem o azulado que deixava tudo "sujo").
+   2. Cartão = branco + borda fina (8% de preto) + sombra de 1–2px. Profundidade vem da borda,
+      não de sombra grande nem de cinza sobre cinza.
+   3. Cinzas neutros (zinc) em 4 níveis de texto, todos com contraste AA no branco.
+   4. Preenchimentos (hover, caixas internas, abas) são preto com 3–9% de opacidade — somam
+      sobre qualquer fundo sem mudar de tom.
+   5. Barras fixas = vidro claro (branco 80% + blur) com linha fina embaixo.
+   6. Verde da marca: fundo continua #22C55E; como TEXTO no branco vira #15803D (legível). */
+html[data-theme="light"] {
+  --lt-canvas: #F7F7F8;
+  --lt-surface: #FFFFFF;
+  --lt-fill-1: rgba(9, 9, 11, .035);
+  --lt-fill-2: rgba(9, 9, 11, .055);
+  --lt-fill-3: rgba(9, 9, 11, .085);
+  --lt-border: rgba(9, 9, 11, .085);
+  --lt-border-strong: rgba(9, 9, 11, .14);
+  --lt-text-1: #18181B;
+  --lt-text-2: #27272A;
+  --lt-text-3: #3F3F46;
+  --lt-text-4: #52525B;
+  --lt-text-5: #71717A;
+  --lt-text-6: #8E8E96;
+  --lt-green-text: #15803D;
+  --lt-shadow-card: 0 1px 2px rgba(9, 9, 11, .04), 0 1px 1px rgba(9, 9, 11, .02);
+  --lt-shadow-pop: 0 12px 32px -8px rgba(9, 9, 11, .16), 0 4px 10px -4px rgba(9, 9, 11, .08);
+  --lt-ring: 0 0 0 3px rgba(34, 197, 94, .20);
+}
+html[data-theme="light"] body { background-color: var(--lt-canvas); color: var(--lt-text-1); }
+html[data-theme="light"] [data-shell] { color-scheme: light; color: var(--lt-text-1); }
+
+/* ── Superfícies ─────────────────────────────────────────────────────────── */
+/* Fundo da página */
 html[data-theme="light"] [data-shell] .bg-\[\#0B1120\],
-html[data-theme="light"] [data-shell].bg-\[\#0B1120\] { background-color: #EEF2F7 !important; }
-html[data-theme="light"] [data-shell] .bg-\[\#0B1120\]\/95 { background-color: rgba(238, 242, 247, .95) !important; }
+html[data-theme="light"] [data-shell].bg-\[\#0B1120\],
+html[data-theme="light"] [data-shell] .bg-\[\#070B14\],
+html[data-theme="light"] [data-shell] .bg-\[\#020617\] { background-color: var(--lt-canvas) !important; }
+/* Superfícies sólidas (menu lateral, cartões, painéis, modais) */
 html[data-theme="light"] [data-shell] .bg-\[\#0F172A\],
 html[data-theme="light"] [data-shell] .bg-\[\#111827\],
+html[data-theme="light"] [data-shell] .bg-\[\#131C2E\],
+html[data-theme="light"] [data-shell] .bg-\[\#1A2333\],
 html[data-theme="light"] [data-shell] .bg-\[\#1E293B\],
 html[data-theme="light"] [data-shell] .bg-slate-900,
-html[data-theme="light"] [data-shell] .bg-slate-800 { background-color: #FFFFFF !important; }
-html[data-theme="light"] [data-shell] .bg-\[\#0F172A\]\/60 { background-color: rgba(255, 255, 255, .7) !important; }
+html[data-theme="light"] [data-shell] .bg-slate-800 { background-color: var(--lt-surface) !important; }
+/* Barras fixas / translúcidas do fundo escuro (ex.: barra do Console, cabeçalhos grudados):
+   qualquer opacidade vira vidro claro. Antes só /95 era traduzida e o /85 do Console ficava preto. */
+html[data-theme="light"] [data-shell] [class*="bg-[#0B1120]/"],
+html[data-theme="light"] [data-shell] [class*="bg-[#0F172A]/"],
+html[data-theme="light"] [data-shell] [class*="bg-[#1E293B]/"].backdrop-blur,
+html[data-theme="light"] [data-shell] [class*="bg-[#1E293B]/"][class*="backdrop-blur-"] {
+  background-color: rgba(247, 247, 248, .82) !important;
+  -webkit-backdrop-filter: saturate(180%) blur(14px);
+  backdrop-filter: saturate(180%) blur(14px);
+}
+html[data-theme="light"] [data-shell] [class*="bg-[#0F172A]/"] { background-color: rgba(255, 255, 255, .85) !important; }
+
+/* Cartões: fundo escuro/translúcido + borda → branco com borda fina e sombra mínima.
+   (bg-white/5 + border é o "cartão" padrão do sistema; no claro virava cinza sobre cinza.) */
+html[data-theme="light"] [data-shell] .bg-\[\#0B1120\].border,
+html[data-theme="light"] [data-shell] .bg-\[\#0B1120\][class*="border-"],
+html[data-theme="light"] [data-shell] .bg-white\/5.border,
+html[data-theme="light"] [data-shell] .bg-white\/\[0\.02\].border,
+html[data-theme="light"] [data-shell] .bg-white\/\[0\.03\].border,
+html[data-theme="light"] [data-shell] .bg-white\/\[0\.04\].border { background-color: var(--lt-surface) !important; }
+html[data-theme="light"] [data-shell] .bg-\[\#0B1120\].border,
+html[data-theme="light"] [data-shell] .bg-\[\#0F172A\].border,
+html[data-theme="light"] [data-shell] .bg-\[\#111827\].border,
+html[data-theme="light"] [data-shell] .bg-\[\#1E293B\].border,
+html[data-theme="light"] [data-shell] .bg-white\/5.border,
+html[data-theme="light"] [data-shell] .bg-white\/\[0\.02\].border,
+html[data-theme="light"] [data-shell] .bg-white\/\[0\.03\].border,
+html[data-theme="light"] [data-shell] .bg-white\/\[0\.04\].border { box-shadow: var(--lt-shadow-card); }
+/* Cartão dentro de cartão (linha de lista, item de fila) não precisa de sombra própria */
+html[data-theme="light"] [data-shell] .border .bg-white\/5.border,
+html[data-theme="light"] [data-shell] .border .bg-white\/\[0\.02\].border,
+html[data-theme="light"] [data-shell] .border .bg-white\/\[0\.03\].border { box-shadow: none; }
+
+/* Preenchimentos sutis (hover, chips, caixas internas sem borda) */
+html[data-theme="light"] [data-shell] .bg-white\/\[0\.01\],
+html[data-theme="light"] [data-shell] .bg-white\/\[0\.02\],
+html[data-theme="light"] [data-shell] .bg-white\/\[0\.025\],
+html[data-theme="light"] [data-shell] .bg-white\/\[0\.03\],
+html[data-theme="light"] [data-shell] .bg-white\/\[0\.035\],
+html[data-theme="light"] [data-shell] .hover\:bg-white\/\[0\.02\]:hover,
+html[data-theme="light"] [data-shell] .hover\:bg-white\/\[0\.025\]:hover,
+html[data-theme="light"] [data-shell] .hover\:bg-white\/\[0\.03\]:hover { background-color: var(--lt-fill-1) !important; }
 html[data-theme="light"] [data-shell] .bg-white\/5,
 html[data-theme="light"] [data-shell] .bg-white\/\[0\.04\],
+html[data-theme="light"] [data-shell] .bg-white\/\[0\.05\],
+html[data-theme="light"] [data-shell] .bg-white\/\[0\.06\],
 html[data-theme="light"] [data-shell] .hover\:bg-white\/5:hover,
-html[data-theme="light"] [data-shell] .hover\:bg-white\/\[0\.06\]:hover { background-color: rgba(15, 23, 42, .05) !important; }
-html[data-theme="light"] [data-shell] .bg-white\/\[0\.03\],
-html[data-theme="light"] [data-shell] .bg-white\/\[0\.02\],
-html[data-theme="light"] [data-shell] .hover\:bg-white\/\[0\.02\]:hover { background-color: rgba(15, 23, 42, .03) !important; }
+html[data-theme="light"] [data-shell] .hover\:bg-white\/\[0\.04\]:hover,
+html[data-theme="light"] [data-shell] .hover\:bg-white\/\[0\.05\]:hover,
+html[data-theme="light"] [data-shell] .hover\:bg-white\/\[0\.06\]:hover,
+html[data-theme="light"] [data-shell] .hover\:bg-white\/\[0\.07\]:hover,
+html[data-theme="light"] [data-shell] .focus\:bg-white\/\[0\.07\]:focus { background-color: var(--lt-fill-2) !important; }
 html[data-theme="light"] [data-shell] .bg-white\/10,
 html[data-theme="light"] [data-shell] .bg-white\/15,
-html[data-theme="light"] [data-shell] .hover\:bg-white\/10:hover { background-color: rgba(15, 23, 42, .08) !important; }
+html[data-theme="light"] [data-shell] .bg-white\/20,
+html[data-theme="light"] [data-shell] .hover\:bg-white\/\[0\.08\]:hover,
+html[data-theme="light"] [data-shell] .hover\:bg-white\/10:hover,
+html[data-theme="light"] [data-shell] .hover\:bg-white\/15:hover,
+html[data-theme="light"] [data-shell] .hover\:bg-white\/20:hover { background-color: var(--lt-fill-3) !important; }
+/* Painéis internos em preto translúcido (código, resumos, caixas) — não os véus de modal (fixed). */
+html[data-theme="light"] [data-shell] .bg-black\/20:not(.fixed),
+html[data-theme="light"] [data-shell] .bg-black\/30:not(.fixed),
+html[data-theme="light"] [data-shell] .bg-black\/40:not(.fixed),
+html[data-theme="light"] [data-shell] .bg-black\/50:not(.fixed),
+html[data-theme="light"] [data-shell] .bg-\[\#1E293B\]\/50,
+html[data-theme="light"] [data-shell] .bg-\[\#1E293B\]\/80,
+html[data-theme="light"] [data-shell] .bg-slate-700\/50,
+html[data-theme="light"] [data-shell] .bg-slate-500\/10 { background-color: var(--lt-fill-1) !important; }
+html[data-theme="light"] [data-shell] .bg-slate-700,
+html[data-theme="light"] [data-shell] .hover\:bg-slate-700:hover,
+html[data-theme="light"] [data-shell] .hover\:bg-\[\#1E293B\]:hover { background-color: #E4E4E7 !important; }
+html[data-theme="light"] [data-shell] .bg-slate-600 { background-color: #D4D4D8 !important; }
+/* Véus de modal: escuro pesado no claro parece "apagão"; véu leve com desfoque (padrão Radix/Linear). */
+html[data-theme="light"] [data-shell] .fixed.bg-black\/40,
+html[data-theme="light"] [data-shell] .fixed.bg-black\/50,
+html[data-theme="light"] [data-shell] .fixed.bg-black\/60,
+html[data-theme="light"] [data-shell] .fixed.bg-black\/70,
+html[data-theme="light"] [data-shell] .fixed.bg-black\/80,
+html[data-theme="light"] [data-shell] .fixed.bg-black\/90 {
+  background-color: rgba(9, 9, 11, .32) !important;
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+}
 
-/* Bordas e divisórias */
-html[data-theme="light"] [data-shell] .border-white\/10,
-html[data-theme="light"] [data-shell] .border-white\/15,
-html[data-theme="light"] [data-shell] .hover\:border-white\/10:hover,
-html[data-theme="light"] [data-shell] .hover\:border-white\/20:hover { border-color: rgba(15, 23, 42, .16) !important; }
+/* ── Bordas ──────────────────────────────────────────────────────────────── */
 html[data-theme="light"] [data-shell] .border-white\/5,
-html[data-theme="light"] [data-shell] .border-white\/\[0\.06\] { border-color: rgba(15, 23, 42, .11) !important; }
-html[data-theme="light"] [data-shell] .divide-white\/5 > * + * { border-color: rgba(15, 23, 42, .11) !important; }
+html[data-theme="light"] [data-shell] .border-white\/\[0\.04\],
+html[data-theme="light"] [data-shell] .border-white\/\[0\.06\],
+html[data-theme="light"] [data-shell] .border-white\/\[0\.08\],
+html[data-theme="light"] [data-shell] .border-white\/10,
+html[data-theme="light"] [data-shell] .border-slate-800,
+html[data-theme="light"] [data-shell] .border-slate-900,
+html[data-theme="light"] [data-shell] .border-\[\#1E293B\],
+html[data-theme="light"] [data-shell] .hover\:border-white\/10:hover { border-color: var(--lt-border) !important; }
+html[data-theme="light"] [data-shell] .border-white\/15,
+html[data-theme="light"] [data-shell] .border-white\/20,
+html[data-theme="light"] [data-shell] .border-slate-700,
+html[data-theme="light"] [data-shell] .hover\:border-white\/15:hover,
+html[data-theme="light"] [data-shell] .hover\:border-white\/20:hover,
+html[data-theme="light"] [data-shell] .hover\:border-white\/25:hover,
+html[data-theme="light"] [data-shell] .hover\:border-white\/30:hover { border-color: var(--lt-border-strong) !important; }
+html[data-theme="light"] [data-shell] [class*="divide-white/"] > * + *,
+html[data-theme="light"] [data-shell] [class*="divide-slate-"] > * + * { border-color: var(--lt-border) !important; }
+html[data-theme="light"] [data-shell] .ring-white\/10 { --tw-ring-color: var(--lt-border) !important; }
 
-/* Texto */
+/* ── Texto ───────────────────────────────────────────────────────────────── */
+/* text-white só troca em elemento sem fundo próprio ou com fundo escuro/neutro do tema;
+   botões coloridos (bg-red-500 text-white, bg-[#22C55E] …) continuam com texto branco. */
 html[data-theme="light"] [data-shell] .text-white:not([class^="bg-"]):not([class*=" bg-"]),
 html[data-theme="light"] [data-shell] .text-white[class*="bg-[#0F172A]"],
 html[data-theme="light"] [data-shell] .text-white[class*="bg-[#0B1120]"],
+html[data-theme="light"] [data-shell] .text-white[class*="bg-[#1E293B]"],
+html[data-theme="light"] [data-shell] .text-white[class*="bg-slate-8"],
+html[data-theme="light"] [data-shell] .text-white[class*="bg-slate-9"],
 html[data-theme="light"] [data-shell] .text-white[class*="bg-white/"],
 html[data-theme="light"] [data-shell] .text-white[class*="bg-transparent"],
-html[data-theme="light"] [data-shell] .hover\:text-white:hover { color: #0F172A !important; }
+html[data-theme="light"] [data-shell] .hover\:text-white:hover,
+html[data-theme="light"] [data-shell] .text-white\/90,
+html[data-theme="light"] [data-shell] .text-white\/80 { color: var(--lt-text-1) !important; }
+html[data-theme="light"] [data-shell] .text-slate-50,
 html[data-theme="light"] [data-shell] .text-slate-100,
-html[data-theme="light"] [data-shell] .text-slate-200 { color: #1E293B !important; }
-html[data-theme="light"] [data-shell] .text-slate-300 { color: #334155 !important; }
-html[data-theme="light"] [data-shell] .text-slate-400 { color: #3F4B5C !important; }
-html[data-theme="light"] [data-shell] .text-slate-500 { color: #4B5768 !important; }
+html[data-theme="light"] [data-shell] .text-slate-200,
+html[data-theme="light"] [data-shell] .text-white\/70 { color: var(--lt-text-2) !important; }
+html[data-theme="light"] [data-shell] .text-slate-300,
+html[data-theme="light"] [data-shell] .text-white\/60 { color: var(--lt-text-3) !important; }
+html[data-theme="light"] [data-shell] .text-slate-400,
+html[data-theme="light"] [data-shell] .text-white\/50 { color: var(--lt-text-4) !important; }
+html[data-theme="light"] [data-shell] .text-slate-500 { color: var(--lt-text-5) !important; }
 html[data-theme="light"] [data-shell] .text-slate-600,
-html[data-theme="light"] [data-shell] .text-slate-700 { color: #64748B !important; }
+html[data-theme="light"] [data-shell] .text-slate-700,
+html[data-theme="light"] [data-shell] .text-white\/20 { color: var(--lt-text-6) !important; }
 
 /* Cores claras pensadas para fundo escuro → tons fortes no claro */
 html[data-theme="light"] [data-shell] .text-emerald-200,
@@ -177,7 +306,8 @@ html[data-theme="light"] [data-shell] .text-emerald-300,
 html[data-theme="light"] [data-shell] .text-emerald-400 { color: #047857 !important; }
 html[data-theme="light"] [data-shell] .text-sky-200,
 html[data-theme="light"] [data-shell] .text-sky-300,
-html[data-theme="light"] [data-shell] .text-sky-400 { color: #0369A1 !important; }
+html[data-theme="light"] [data-shell] .text-sky-400,
+html[data-theme="light"] [data-shell] .text-sky-500 { color: #0369A1 !important; }
 html[data-theme="light"] [data-shell] .text-red-200,
 html[data-theme="light"] [data-shell] .text-red-300,
 html[data-theme="light"] [data-shell] .text-red-400 { color: #B91C1C !important; }
@@ -189,20 +319,20 @@ html[data-theme="light"] [data-shell] .text-violet-200,
 html[data-theme="light"] [data-shell] .text-violet-300 { color: #6D28D9 !important; }
 html[data-theme="light"] [data-shell] .text-blue-300,
 html[data-theme="light"] [data-shell] .text-blue-400 { color: #1D4ED8 !important; }
+html[data-theme="light"] [data-shell] .text-purple-200,
 html[data-theme="light"] [data-shell] .text-purple-300,
 html[data-theme="light"] [data-shell] .text-purple-400 { color: #7E22CE !important; }
 html[data-theme="light"] [data-shell] .text-orange-300,
-html[data-theme="light"] [data-shell] .text-orange-400 { color: #C2410C !important; }
-html[data-theme="light"] [data-shell] .text-\[\#4ADE80\] { color: #15803D !important; }
-
-/* Mais tons claros que somem no fundo branco (selos, faixas e banners coloridos) */
+html[data-theme="light"] [data-shell] .text-orange-400,
+html[data-theme="light"] [data-shell] .text-orange-500 { color: #C2410C !important; }
 html[data-theme="light"] [data-shell] .text-green-300,
 html[data-theme="light"] [data-shell] .text-green-400,
 html[data-theme="light"] [data-shell] .text-green-500,
 html[data-theme="light"] [data-shell] .text-emerald-500,
+html[data-theme="light"] [data-shell] .text-\[\#4ADE80\],
 html[data-theme="light"] [data-shell] .text-\[\#22C55E\],
 html[data-theme="light"] [data-shell] .text-\[\#1fa85a\],
-html[data-theme="light"] [data-shell] .hover\:text-\[\#22C55E\]:hover { color: #15803D !important; }
+html[data-theme="light"] [data-shell] .hover\:text-\[\#22C55E\]:hover { color: var(--lt-green-text) !important; }
 html[data-theme="light"] [data-shell] .text-yellow-200,
 html[data-theme="light"] [data-shell] .text-yellow-300,
 html[data-theme="light"] [data-shell] .text-yellow-400,
@@ -216,15 +346,12 @@ html[data-theme="light"] [data-shell] .text-cyan-300,
 html[data-theme="light"] [data-shell] .text-cyan-400 { color: #0E7490 !important; }
 html[data-theme="light"] [data-shell] .text-teal-300,
 html[data-theme="light"] [data-shell] .text-teal-400 { color: #0F766E !important; }
-html[data-theme="light"] [data-shell] .text-sky-500 { color: #0369A1 !important; }
 html[data-theme="light"] [data-shell] .text-indigo-300,
 html[data-theme="light"] [data-shell] .text-indigo-400 { color: #4338CA !important; }
-html[data-theme="light"] [data-shell] .text-purple-200 { color: #7E22CE !important; }
 html[data-theme="light"] [data-shell] .text-pink-300,
 html[data-theme="light"] [data-shell] .text-pink-400 { color: #BE185D !important; }
 html[data-theme="light"] [data-shell] .text-rose-300,
 html[data-theme="light"] [data-shell] .text-rose-400 { color: #BE123C !important; }
-html[data-theme="light"] [data-shell] .text-orange-500 { color: #C2410C !important; }
 html[data-theme="light"] [data-shell] .text-\[\#d9d5c8\],
 html[data-theme="light"] [data-shell] .text-\[\#c9c3b5\],
 html[data-theme="light"] [data-shell] .text-\[\#c9c9c9\] { color: #57534E !important; }
@@ -237,55 +364,51 @@ html[data-theme="light"] [data-shell] .hover\:text-\[var\(--cor-primaria\)\]:hov
   color: color-mix(in srgb, var(--cor-primaria) 62%, #000) !important;
 }
 /* Faixas/selos com fundo translúcido da cor da marca: um pouco mais de cor para aparecer no branco */
-html[data-theme="light"] [data-shell] .bg-\[rgb\(var\(--cor-primaria-rgb\)\/10\%\)\] { background-color: rgb(var(--cor-primaria-rgb) / 16%) !important; }
-html[data-theme="light"] [data-shell] .bg-\[rgb\(var\(--cor-primaria-rgb\)\/20\%\)\] { background-color: rgb(var(--cor-primaria-rgb) / 26%) !important; }
-html[data-theme="light"] [data-shell] .bg-\[\#22C55E\]\/10 { background-color: rgb(34 197 94 / 16%) !important; }
+html[data-theme="light"] [data-shell] .bg-\[rgb\(var\(--cor-primaria-rgb\)\/10\%\)\] { background-color: rgb(var(--cor-primaria-rgb) / 14%) !important; }
+html[data-theme="light"] [data-shell] .bg-\[rgb\(var\(--cor-primaria-rgb\)\/20\%\)\] { background-color: rgb(var(--cor-primaria-rgb) / 22%) !important; }
+/* Selos/estados verdes: fundo verde bem leve + borda verde visível (estilo "badge" do Stripe) */
+html[data-theme="light"] [data-shell] .bg-\[\#22C55E\]\/5,
+html[data-theme="light"] [data-shell] .bg-\[\#22C55E\]\/\[0\.06\],
+html[data-theme="light"] [data-shell] .bg-\[\#22C55E\]\/\[0\.08\] { background-color: rgb(34 197 94 / 8%) !important; }
+html[data-theme="light"] [data-shell] .bg-\[\#22C55E\]\/10,
+html[data-theme="light"] [data-shell] .bg-\[\#22C55E\]\/15 { background-color: rgb(34 197 94 / 13%) !important; }
+html[data-theme="light"] [data-shell] .border-\[\#22C55E\]\/20,
+html[data-theme="light"] [data-shell] .border-\[\#22C55E\]\/25,
+html[data-theme="light"] [data-shell] .border-\[\#22C55E\]\/30 { border-color: rgb(22 163 74 / 35%) !important; }
 
-/* Legibilidade do tema claro (15/12/2026) ------------------------------------------------
-   Cartões com o fundo escuro da página (#0B1120) viravam a mesma cor do fundo claro e
-   sumiam: dentro do app, cartão com borda vira branco com sombra leve. */
-html[data-theme="light"] [data-shell] .bg-\[\#0B1120\].border,
-html[data-theme="light"] [data-shell] .bg-\[\#0B1120\][class*="border-"] { background-color: #FFFFFF !important; }
-html[data-theme="light"] [data-shell] .bg-\[\#0B1120\].border,
-html[data-theme="light"] [data-shell] .bg-\[\#0F172A\].border,
-html[data-theme="light"] [data-shell] .bg-\[\#111827\].border,
-html[data-theme="light"] [data-shell] .bg-\[\#1E293B\].border { box-shadow: 0 1px 2px rgba(15, 23, 42, .06), 0 1px 3px rgba(15, 23, 42, .04); }
-/* Painéis internos em preto translúcido (código, resumos, caixas) — não os véus de modal (fixed). */
-html[data-theme="light"] [data-shell] .bg-black\/20:not(.fixed),
-html[data-theme="light"] [data-shell] .bg-black\/30:not(.fixed),
-html[data-theme="light"] [data-shell] .bg-black\/40:not(.fixed),
-html[data-theme="light"] [data-shell] .bg-black\/50:not(.fixed),
-html[data-theme="light"] [data-shell] .bg-\[\#1E293B\]\/50,
-html[data-theme="light"] [data-shell] .bg-\[\#1E293B\]\/80,
-html[data-theme="light"] [data-shell] .bg-slate-700\/50 { background-color: rgba(15, 23, 42, .05) !important; }
-html[data-theme="light"] [data-shell] .bg-slate-700 { background-color: #E2E8F0 !important; }
-html[data-theme="light"] [data-shell] .bg-\[\#0F172A\]\/90 { background-color: rgba(255, 255, 255, .92) !important; }
-/* Bordas escuras viram cinza claro visível. */
-html[data-theme="light"] [data-shell] .border-slate-700,
-html[data-theme="light"] [data-shell] .border-slate-800,
-html[data-theme="light"] [data-shell] .border-slate-900,
-html[data-theme="light"] [data-shell] .border-\[\#1E293B\] { border-color: rgba(15, 23, 42, .14) !important; }
-
-/* Campos, placeholders e scrollbar */
+/* ── Campos, foco, sombras e barras de rolagem ───────────────────────────── */
+html[data-theme="light"] [data-shell] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+html[data-theme="light"] [data-shell] textarea,
+html[data-theme="light"] [data-shell] select { caret-color: var(--lt-text-1); }
+html[data-theme="light"] [data-shell] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus-visible,
+html[data-theme="light"] [data-shell] textarea:focus-visible,
+html[data-theme="light"] [data-shell] select:focus-visible {
+  border-color: rgb(22 163 74 / 70%) !important;
+  box-shadow: var(--lt-ring) !important;
+  outline: none;
+}
 html[data-theme="light"] [data-shell] input::placeholder,
-html[data-theme="light"] [data-shell] textarea::placeholder { color: #94A3B8 !important; }
+html[data-theme="light"] [data-shell] textarea::placeholder { color: #A1A1AA !important; }
 html[data-theme="light"] [data-shell] [class*="color-scheme:dark"] { color-scheme: light !important; }
-html[data-theme="light"] [data-shell] select option { background: #fff; color: #0F172A; }
-html[data-theme="light"] [data-shell] .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(15, 23, 42, .18); }
+html[data-theme="light"] [data-shell] select option { background: #fff; color: var(--lt-text-1); }
+/* Menus, popovers e modais: sombra em camadas + borda fina (no claro a sombra escura do tema
+   escuro vira mancha). */
 html[data-theme="light"] [data-shell] .shadow-2xl,
-html[data-theme="light"] [data-shell] .shadow-xl { --tw-shadow-color: rgba(15, 23, 42, .12); }
+html[data-theme="light"] [data-shell] .shadow-xl { box-shadow: var(--lt-shadow-pop) !important; }
+html[data-theme="light"] [data-shell] .shadow-lg { box-shadow: 0 4px 12px -4px rgba(9, 9, 11, .10), 0 1px 3px rgba(9, 9, 11, .06) !important; }
 
 /* Barras de rolagem no tema claro: o body define scrollbar-color (que é HERDADO por todo
    elemento) com trilho escuro — no claro isso virava faixa preta em toda coluna/lista. */
 html[data-theme="light"] body,
 html[data-theme="light"] [data-shell],
 html[data-theme="light"] [data-shell] * {
-  scrollbar-color: rgba(15, 23, 42, .22) transparent;
+  scrollbar-color: rgba(9, 9, 11, .2) transparent;
 }
 html[data-theme="light"] [data-shell] ::-webkit-scrollbar-track,
 html[data-theme="light"] [data-shell] ::-webkit-scrollbar-corner { background: transparent !important; }
-html[data-theme="light"] [data-shell] ::-webkit-scrollbar-thumb { background: rgba(15, 23, 42, .22) !important; border-radius: 10px; }
+html[data-theme="light"] [data-shell] ::-webkit-scrollbar-thumb { background: rgba(9, 9, 11, .2) !important; border-radius: 10px; }
 html[data-theme="light"] [data-shell] ::-webkit-scrollbar-thumb:hover { background: var(--wg-green) !important; }
+html[data-theme="light"] ::selection { background: rgb(34 197 94 / 22%); color: var(--lt-text-1); }
 
 /* Mapa do Rastreio, camada "Escuro": ruas do OpenStreetMap invertidas (sem chave de API). */
 .mapa-escuro { filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.9) saturate(0.6); }

@@ -59,6 +59,10 @@
     {
       "path": "/api/cron/asaas-transferencia",
       "schedule": "0 19 * * 1-5"
+    },
+    {
+      "path": "/api/cron/campanhas",
+      "schedule": "30 12 * * 1-5"
     }
   ]
 }

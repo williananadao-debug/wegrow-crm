@@ -294,6 +294,10 @@ html[data-theme="light"] [data-shell] .text-white[class*="bg-[#1E293B]"],
 html[data-theme="light"] [data-shell] .text-white[class*="bg-slate-8"],
 html[data-theme="light"] [data-shell] .text-white[class*="bg-slate-9"],
 html[data-theme="light"] [data-shell] .text-white[class*="bg-white/"],
+html[data-theme="light"] [data-shell] .text-white[class*="bg-black/"]:not(.fixed),
+/* Campo de formulário nunca fica com letra branca no claro: o fundo dele sempre vira branco
+   (16/12/2026 — no iPhone o vendedor digitava o nome do cliente na visita e não via nada). */
+html[data-theme="light"] [data-shell] :is(input, textarea, select).text-white,
 html[data-theme="light"] [data-shell] .text-white[class*="bg-transparent"],
 html[data-theme="light"] [data-shell] .hover\:text-white:hover,
 html[data-theme="light"] [data-shell] .text-white\/90,

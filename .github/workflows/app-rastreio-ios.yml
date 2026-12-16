@@ -1,0 +1,99 @@
+# Versão iPhone do app do Rastreio: compila num Mac do GitHub, assina e envia pro TestFlight.
+# Rodar: GitHub → Actions → "App Rastreio iPhone (TestFlight)" → Run workflow → escolher a marca.
+# Precisa (Settings → Secrets and variables → Actions), da conta Apple DA MARCA (STEIL):
+#   APPLE_TEAM_ID          — Team ID (developer.apple.com → Account → Membership details)
+#   APPSTORE_KEY_ID        — Key ID da chave da API do App Store Connect (acesso Admin)
+#   APPSTORE_ISSUER_ID     — Issuer ID (mesma tela da chave)
+#   APPSTORE_KEY_P8        — conteúdo do arquivo AuthKey_XXXX.p8 (texto inteiro, com BEGIN/END)
+# Antes do 1º envio: criar o app no App Store Connect com o mesmo Bundle ID da marca.
+# Notificação no iPhone (push) fica pra 2ª versão: precisa da chave APNs no Firebase.
+name: App Rastreio iPhone (TestFlight)
+on:
+  workflow_dispatch:
+    inputs:
+      marca:
+        description: 'Marca do app (steil ou wegrow)'
+        required: true
+        default: steil
+jobs:
+  ios:
+    runs-on: macos-15
+    defaults:
+      run:
+        working-directory: apps/rastreio-nativo
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Xcode mais novo disponível
+        run: |
+          XC=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1); echo "Usando $XC"
+          sudo xcode-select -s "$XC/Contents/Developer"; xcodebuild -version
+      - name: Conferir a chave da Apple
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          KID: ${{ secrets.APPSTORE_KEY_ID }}
+          ISS: ${{ secrets.APPSTORE_ISSUER_ID }}
+          P8: ${{ secrets.APPSTORE_KEY_P8 }}
+        run: |
+          for v in TEAM KID ISS P8; do if [ -z "${!v}" ]; then echo "Falta o secret: $v"; exit 1; fi; done
+          mkdir -p $RUNNER_TEMP/keys; printf '%s\n' "$P8" > $RUNNER_TEMP/keys/AuthKey.p8
+      - name: Aplicar a marca
+        run: |
+          M=marcas/${{ inputs.marca }}
+          test -f $M/marca.json || { echo "Marca não encontrada: ${{ inputs.marca }}"; exit 1; }
+          node -e "
+            const fs=require('fs');const m=JSON.parse(fs.readFileSync('$M/marca.json','utf8'));
+            const c=JSON.parse(fs.readFileSync('capacitor.config.json','utf8'));
+            c.appId=m.appId;c.appName=m.appName;c.plugins.SplashScreen.backgroundColor=m.cor;if(m.marca)c.appendUserAgent='WeGrowMarca/'+m.marca;
+            fs.writeFileSync('capacitor.config.json',JSON.stringify(c,null,2));fs.writeFileSync('cor.txt',m.cor);fs.writeFileSync('appid.txt',m.appId);console.log(m.appName,m.appId);"
+          mkdir -p assets && cp $M/icon.png $M/splash.png assets/
+      - run: npm install
+      - run: npx cap add ios
+      - name: Ícone e tela de abertura
+        run: |
+          COR=$(cat cor.txt)
+          npx @capacitor/assets generate --ios --iconBackgroundColor "$COR" --iconBackgroundColorDark "$COR" --splashBackgroundColor "$COR" --splashBackgroundColorDark "$COR"
+      - run: npx cap sync ios
+      - name: Info.plist (criptografia padrão, idioma pt-BR)
+        run: |
+          P=ios/App/App/Info.plist
+          /usr/libexec/PlistBuddy -c "Add :ITSAppUsesNonExemptEncryption bool false" $P || true
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDevelopmentRegion pt-BR" $P || true
+      - name: Compilar e assinar (assinatura automática pela chave da API)
+        working-directory: apps/rastreio-nativo/ios/App
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          KID: ${{ secrets.APPSTORE_KEY_ID }}
+          ISS: ${{ secrets.APPSTORE_ISSUER_ID }}
+        run: |
+          if [ -d App.xcworkspace ]; then ALVO="-workspace App.xcworkspace"; else ALVO="-project App.xcodeproj"; fi
+          xcodebuild $ALVO -scheme App -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath $RUNNER_TEMP/App.xcarchive archive \
+            DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic \
+            PRODUCT_BUNDLE_IDENTIFIER="$(cat ../../appid.txt)" \
+            MARKETING_VERSION=1.0 CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath $RUNNER_TEMP/keys/AuthKey.p8 -authenticationKeyID "$KID" -authenticationKeyIssuerID "$ISS"
+      - name: Enviar pro TestFlight
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          KID: ${{ secrets.APPSTORE_KEY_ID }}
+          ISS: ${{ secrets.APPSTORE_ISSUER_ID }}
+        run: |
+          cat > $RUNNER_TEMP/export.plist <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>$TEAM</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>uploadSymbols</key><true/>
+          </dict></plist>
+          EOF
+          xcodebuild -exportArchive -archivePath $RUNNER_TEMP/App.xcarchive -exportOptionsPlist $RUNNER_TEMP/export.plist \
+            -exportPath $RUNNER_TEMP/export -allowProvisioningUpdates \
+            -authenticationKeyPath $RUNNER_TEMP/keys/AuthKey.p8 -authenticationKeyID "$KID" -authenticationKeyIssuerID "$ISS"
+          echo "Enviado. Em 10-30 min aparece no App Store Connect → TestFlight (build ${{ github.run_number }})."

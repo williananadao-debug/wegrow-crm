@@ -61,21 +61,21 @@ jobs:
           P=ios/App/App/Info.plist
           /usr/libexec/PlistBuddy -c "Add :ITSAppUsesNonExemptEncryption bool false" $P || true
           /usr/libexec/PlistBuddy -c "Set :CFBundleDevelopmentRegion pt-BR" $P || true
-      - name: Compilar e assinar (assinatura automática pela chave da API)
+      - name: Compilar (sem assinatura; a assinatura de loja é feita no envio)
         working-directory: apps/rastreio-nativo/ios/App
         env:
           TEAM: ${{ secrets.APPLE_TEAM_ID }}
-          KID: ${{ secrets.APPSTORE_KEY_ID }}
-          ISS: ${{ secrets.APPSTORE_ISSUER_ID }}
         run: |
+          sed -i '' "s/DEVELOPMENT_TEAM = [^;]*;//g; s/CODE_SIGN_STYLE = [^;]*;/CODE_SIGN_STYLE = Automatic; DEVELOPMENT_TEAM = $TEAM;/g" App.xcodeproj/project.pbxproj
+          grep -c "DEVELOPMENT_TEAM = $TEAM" App.xcodeproj/project.pbxproj || true
+          grep -m2 "PRODUCT_BUNDLE_IDENTIFIER" App.xcodeproj/project.pbxproj
           if [ -d App.xcworkspace ]; then ALVO="-workspace App.xcworkspace"; else ALVO="-project App.xcodeproj"; fi
+          set -o pipefail
           xcodebuild $ALVO -scheme App -configuration Release -destination 'generic/platform=iOS' \
             -archivePath $RUNNER_TEMP/App.xcarchive archive \
-            DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic \
-            PRODUCT_BUNDLE_IDENTIFIER="$(cat ../../appid.txt)" \
-            MARKETING_VERSION=1.0 CURRENT_PROJECT_VERSION=${{ github.run_number }} \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath $RUNNER_TEMP/keys/AuthKey.p8 -authenticationKeyID "$KID" -authenticationKeyIssuerID "$ISS"
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            MARKETING_VERSION=1.0 CURRENT_PROJECT_VERSION=${{ github.run_number }} 2>&1 | tee $RUNNER_TEMP/build.log \
+            || { grep -E "error:|❌" $RUNNER_TEMP/build.log | sort -u | head -15 | while read -r l; do echo "::error::$l"; done; exit 1; }
       - name: Enviar pro TestFlight
         env:
           TEAM: ${{ secrets.APPLE_TEAM_ID }}
@@ -93,7 +93,9 @@ jobs:
             <key>uploadSymbols</key><true/>
           </dict></plist>
           EOF
+          set -o pipefail
           xcodebuild -exportArchive -archivePath $RUNNER_TEMP/App.xcarchive -exportOptionsPlist $RUNNER_TEMP/export.plist \
             -exportPath $RUNNER_TEMP/export -allowProvisioningUpdates \
-            -authenticationKeyPath $RUNNER_TEMP/keys/AuthKey.p8 -authenticationKeyID "$KID" -authenticationKeyIssuerID "$ISS"
+            -authenticationKeyPath $RUNNER_TEMP/keys/AuthKey.p8 -authenticationKeyID "$KID" -authenticationKeyIssuerID "$ISS" 2>&1 | tee $RUNNER_TEMP/export.log \
+            || { grep -iE "error|fail" $RUNNER_TEMP/export.log | sort -u | head -15 | while read -r l; do echo "::error::$l"; done; exit 1; }
           echo "Enviado. Em 10-30 min aparece no App Store Connect → TestFlight (build ${{ github.run_number }})."

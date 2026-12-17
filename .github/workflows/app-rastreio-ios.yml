@@ -68,12 +68,15 @@ jobs:
         run: |
           sed -i '' "s/DEVELOPMENT_TEAM = [^;]*;//g; s/CODE_SIGN_STYLE = [^;]*;/CODE_SIGN_STYLE = Automatic; DEVELOPMENT_TEAM = $TEAM;/g" App.xcodeproj/project.pbxproj
           grep -c "DEVELOPMENT_TEAM = $TEAM" App.xcodeproj/project.pbxproj || true
+          # só iPhone (sem iPad): a loja não pede prints de iPad
+          sed -i '' 's/TARGETED_DEVICE_FAMILY = "1,2";/TARGETED_DEVICE_FAMILY = 1;/g' App.xcodeproj/project.pbxproj
+          grep -m1 "TARGETED_DEVICE_FAMILY" App.xcodeproj/project.pbxproj
           grep -m2 "PRODUCT_BUNDLE_IDENTIFIER" App.xcodeproj/project.pbxproj
           if [ -d App.xcworkspace ]; then ALVO="-workspace App.xcworkspace"; else ALVO="-project App.xcodeproj"; fi
           set -o pipefail
           xcodebuild $ALVO -scheme App -configuration Release -destination 'generic/platform=iOS' \
             -archivePath $RUNNER_TEMP/App.xcarchive archive \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" TARGETED_DEVICE_FAMILY=1 \
             MARKETING_VERSION=1.0 CURRENT_PROJECT_VERSION=${{ github.run_number }} 2>&1 | tee $RUNNER_TEMP/build.log \
             || { grep -E "error:|❌" $RUNNER_TEMP/build.log | sort -u | head -15 | while read -r l; do echo "::error::$l"; done; exit 1; }
       - name: Enviar pro TestFlight

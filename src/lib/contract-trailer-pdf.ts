@@ -407,7 +407,20 @@ export function gerarContratoTrailerBuffer(data: ContratoTrailerData): Promise<C
       // ── GARANTIA ───────────────────────────────────────────────────
       clausula(`${nClausula(8)}ª`, 'DA GARANTIA');
       doc.font('Helvetica').fontSize(8).fillColor('#000').text(
-        'A CONTRATADA assegurará garantia sobre os serviços de fabricação e montagem realizados diretamente por ela, observados os prazos e condições previstos na legislação aplicável. Equipamentos e componentes fornecidos por terceiros (ar-condicionado, televisão, bateria, inversor, placa solar, eletrodomésticos e demais acessórios) estarão sujeitos às condições e prazos de garantia dos respectivos fabricantes. A garantia não abrangerá danos decorrentes de mau uso, acidentes, excesso de carga, utilização inadequada, modificações ou reparos realizados por terceiros sem autorização, falta de manutenção preventiva, desgaste natural decorrente do uso, ou utilização em desacordo com as especificações e orientações técnicas.',
+        'A CONTRATADA concederá ao CONTRATANTE garantia contratual, complementar à garantia legal prevista no Código de Defesa do Consumidor, contada a partir da data de entrega do trailer, nos seguintes prazos:',
+        { align: 'justify' }
+      );
+      doc.moveDown(0.2);
+      for (const item of [
+        'a) Estrutura (chassi, carroceria e estrutura de fabricação da CONTRATADA): 3 (três) anos;',
+        'b) Instalações elétrica e hidráulica: 1 (um) ano;',
+        'c) Eletrodomésticos, eletroeletrônicos, utensílios e demais equipamentos e componentes fornecidos por terceiros (ar-condicionado, televisão, bateria, inversor, placa solar, geladeira, fogão e demais acessórios): conforme as condições e os prazos de garantia dos respectivos fabricantes.',
+      ]) {
+        doc.font('Helvetica').fontSize(8).fillColor('#000').text(item, { align: 'justify', indent: 12 });
+      }
+      doc.moveDown(0.2);
+      doc.font('Helvetica').fontSize(8).fillColor('#000').text(
+        'Parágrafo único. A garantia não abrangerá danos decorrentes de mau uso, acidentes, excesso de carga, utilização inadequada, modificações ou reparos realizados por terceiros sem autorização, falta de manutenção preventiva, desgaste natural decorrente do uso, ou utilização em desacordo com as especificações e orientações técnicas.',
         { align: 'justify' }
       );
       doc.moveDown(0.6);

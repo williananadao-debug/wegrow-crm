@@ -70,6 +70,12 @@ function ddmmaa(iso: string): string {
 // ---------------------------------------------------------------- dígitos verificadores
 
 // Módulo 10 (linha digitável): pesos 2,1,2,1… da direita p/ esquerda, soma os algarismos.
+// Juros ao mês (%) em R$ por dia, com mínimo de R$ 0,01 (em boleto pequeno 1% a.m. arredondava para zero).
+export function jurosPorDia(t: Pick<TituloAilos, 'valor' | 'jurosMesPct'>): number {
+  if (!t.jurosMesPct) return 0;
+  return Math.max(1, centavos(t.valor * (t.jurosMesPct / 100) / 30)) / 100;
+}
+
 export function modulo10(numero: string): number {
   let soma = 0; let peso = 2;
   for (let i = numero.length - 1; i >= 0; i--) {
@@ -143,7 +149,7 @@ function detalhe(c: ConvenioAilos, t: TituloAilos, seq: number): string {
   const docBenef = soDigitos(c.beneficiarioDocumento);
   const docPag = soDigitos(t.pagador.documento);
   if (docPag === docBenef) throw new Error('O pagador não pode ser o próprio beneficiário.');
-  const jurosDia = t.jurosMesPct ? centavos(t.valor * (t.jurosMesPct / 100) / 30) / 100 : 0;
+  const jurosDia = jurosPorDia(t);
   const linha = '7'
     + (docBenef.length === 14 ? '02' : '01') + num(docBenef, 14)
     + num(c.agencia, 4) + alfa(c.agenciaDv, 1) + num(c.conta, 8) + alfa(c.contaDv, 1)

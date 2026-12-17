@@ -1,5 +1,5 @@
 import PDFDocument from 'pdfkit';
-import { ConvenioAilos, TituloAilos, codigoBarras, linhaDigitavel, nossoNumero } from './cnab400';
+import { ConvenioAilos, TituloAilos, codigoBarras, linhaDigitavel, nossoNumero, jurosPorDia } from './cnab400';
 
 // Boleto Ailos 085 (recibo do pagador + ficha de compensação), um por página A4.
 // Dimensões do manual: ficha 95–108 mm de altura; código de barras 103 x 13 mm, padrão ITF
@@ -81,7 +81,7 @@ export async function gerarBoletosPdf(
     const barras = codigoBarras(c, t);
     const linha = linhaDigitavel(barras);
     const nn = nossoNumero(c, t.numeroBoleto);
-    const juros = t.jurosMesPct ? `JUROS DE R$ ${brl(Math.round(t.valor * t.jurosMesPct / 100 / 30 * 100) / 100)} AO DIA APOS O VENCIMENTO.` : '';
+    const juros = t.jurosMesPct ? `JUROS DE R$ ${brl(jurosPorDia(t))} AO DIA APOS O VENCIMENTO.` : '';
     const multa = t.multaPct ? `MULTA DE ${brl(t.multaPct)}% APOS O VENCIMENTO.` : '';
     const instrucoes = [multa, juros, t.descontoValor ? `ATE O VENCIMENTO, DESCONTO DE R$ ${brl(t.descontoValor)}.` : '', t.mensagem || ''].filter(Boolean);
     const pagadorEnd = `${t.pagador.endereco} - ${t.pagador.bairro} - ${t.pagador.cidade}/${t.pagador.uf} - CEP ${t.pagador.cep.replace(/^(\d{5})(\d{3})$/, '$1-$2')}`;

@@ -15,6 +15,7 @@ const APNS: Record<string, { apn: string; user: string; pass: string }> = {
   tim: { apn: 'timbrasil.br', user: 'tim', pass: 'tim' },
   oi: { apn: 'gprs.oi.com.br', user: 'oi', pass: 'oi' },
   'algar/voxter (m2m)': { apn: 'voxter.br', user: 'algar', pass: 'algar' },
+  'arqia (m2m multi)': { apn: 'upchip.br', user: 'arqia', pass: 'arqia' },
 };
 
 type Perfil = 'gt06' | 'senha';
@@ -45,6 +46,7 @@ function comandos(perfil: Perfil, ip: string, apn: { apn: string; user: string; 
 
 function operadoraDe(texto: string | null) {
   const t = (texto || '').toLowerCase();
+  if (/arqia|upchip/.test(t)) return 'arqia (m2m multi)';
   if (/voxter|algar|m2m/.test(t)) return 'algar/voxter (m2m)';
   return Object.keys(APNS).find(k => t.includes(k)) || 'claro';
 }

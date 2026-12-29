@@ -250,15 +250,15 @@ Abra no Chrome ou no Safari (não dentro do WhatsApp). No iPhone, se for usar pe
   };
 
   // Acessos ao app: celulares logados (revogar) + convite para outra pessoa (PJ: motorista/gestor).
-  type Sessao = { id: number; nome: string | null; veiculo_ids: string[] | null; pode_bloquear: boolean; dispositivo: string | null; ultimo_acesso: string | null; created_at: string };
-  const [acessos, setAcessos] = useState<{ cliente: ClienteRastreio; sessoes: Sessao[]; pendentes: number } | null>(null);
+  type Sessao = { id: number; nome: string | null; veiculo_ids: string[] | null; pode_bloquear: boolean; dispositivo: string | null; ultimo_acesso: string | null; created_at: string; push: string | null };
+  const [acessos, setAcessos] = useState<{ cliente: ClienteRastreio; sessoes: Sessao[]; pendentes: number; teste?: { ok: boolean; msg: string } | null } | null>(null);
   const [extra, setExtra] = useState({ nome: '', telefone: '', veiculoIds: [] as string[], podeBloquear: false });
   const [carregandoAcessos, setCarregandoAcessos] = useState(false);
-  const abrirAcessos = async (c: ClienteRastreio, revogar?: number) => {
+  const abrirAcessos = async (c: ClienteRastreio, revogar?: number, testePush?: { sessaoId: number; sonoro: boolean }) => {
     setCarregandoAcessos(true);
     try {
-      const r = await apiRastreio('acessos', { clienteId: c.id, revogar });
-      setAcessos({ cliente: c, sessoes: r.sessoes, pendentes: r.convitesPendentes.length });
+      const r = await apiRastreio('acessos', { clienteId: c.id, revogar, testePush });
+      setAcessos({ cliente: c, sessoes: r.sessoes, pendentes: r.convitesPendentes.length, teste: r.teste });
     } catch (err) { alert((err as Error).message); } finally { setCarregandoAcessos(false); }
   };
   const convidarExtra = async () => {
@@ -455,6 +455,7 @@ Depois de entrar, adicione o app à tela inicial do celular. Guarde esta senha.`
               <button onClick={() => setAcessos(null)} className="p-2 rounded-lg hover:bg-white/10"><X size={16} /></button>
             </div>
             <p className="text-[11px] font-black uppercase tracking-widest text-slate-400 mb-2">Celulares logados ({acessos.sessoes.length})</p>
+            {acessos.teste && <p role="status" className={`text-xs mb-2 rounded-lg px-3 py-2 ${acessos.teste.ok ? 'bg-emerald-500/10 text-emerald-300' : 'bg-red-500/10 text-red-300'}`}>{acessos.teste.msg}</p>}
             {acessos.sessoes.length === 0 ? <p className="text-xs text-slate-500 mb-4">Nenhum celular entrou ainda.{acessos.pendentes ? ` ${acessos.pendentes} link(s) gerado(s) ainda sem uso.` : ''}</p> : (
               <ul className="divide-y divide-white/5 text-xs mb-4">
                 {acessos.sessoes.map(se => {
@@ -464,6 +465,13 @@ Depois de entrar, adicione o app à tela inicial do celular. Guarde esta senha.`
                       <span className="flex-1 min-w-0">
                         <b className="text-slate-200">{se.nome || 'Titular'}</b>
                         <span className="text-slate-500"> · {se.dispositivo || 'celular'} · entrou {new Date(se.created_at).toLocaleDateString('pt-BR')}</span>
+                        <span className={`block font-bold ${se.push ? 'text-emerald-400' : 'text-amber-400'}`}>{se.push ? `🔔 Recebe notificações (${se.push})` : '🔕 Não recebe notificações (não entrou pelo app da loja ou não permitiu)'}</span>
+                        {se.push && (
+                          <span className="flex gap-1 mt-1">
+                            <button disabled={carregandoAcessos} onClick={() => abrirAcessos(acessos.cliente, undefined, { sessaoId: se.id, sonoro: false })} className="px-2 py-1 rounded-lg border border-white/15 text-[10px] font-black uppercase text-slate-200 hover:bg-white/10 disabled:opacity-40">Testar notificação</button>
+                            <button disabled={carregandoAcessos} onClick={() => abrirAcessos(acessos.cliente, undefined, { sessaoId: se.id, sonoro: true })} className="px-2 py-1 rounded-lg border border-red-500/40 text-[10px] font-black uppercase text-red-300 hover:bg-red-500/10 disabled:opacity-40">Testar sonoro</button>
+                          </span>
+                        )}
                         <span className="block text-slate-500">{placas ? `Só ${placas}` : 'Todos os veículos'}{se.pode_bloquear ? ' · pode bloquear' : ' · sem bloqueio'}{se.ultimo_acesso ? ` · último uso ${new Date(se.ultimo_acesso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` : ''}</span>
                       </span>
                       <button onClick={() => { if (confirm('Desconectar este celular? Ele vai precisar de um link novo para entrar.')) abrirAcessos(acessos.cliente, se.id); }}

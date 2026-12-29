@@ -55,7 +55,9 @@ async function tokenGoogle(c: ContaServico) {
 
 /** Manda o alerta para os celulares do cliente, respeitando as preferências dele. */
 export async function notificarCliente(
-  db: SupabaseClient, p: { clienteId: string; tipo: string; titulo: string; corpo: string; veiculoId?: string },
+  db: SupabaseClient, p: { clienteId: string; tipo: string; titulo: string; corpo: string; veiculoId?: string;
+    // Teste pelo painel (Acessos do cliente): ignora as preferências e vai só para o celular da sessão.
+    teste?: { sessaoId: number; sonoro: boolean } },
 ) {
   const c = conta();
   if (!c) return 0;
@@ -63,12 +65,14 @@ export async function notificarCliente(
   if (!cli || cli.status === 'cancelado') return 0;
   const prefs = { ...ALERTAS_PADRAO, ...((cli.app_alertas as Record<string, boolean> | null) || {}) };
   const cat = categoriaAlerta(p.tipo, p.corpo);
-  if (!prefs[cat]) return 0;
+  if (!p.teste && !prefs[cat]) return 0;
   // Alerta sonoro (o cliente liga por tipo em "Quais alertas receber"): canal de alarme no Android,
   // aviso sensível ao tempo no iPhone; com o app aberto, a tela toca a sirene (meu-rastreio).
-  const sonoro = Boolean(prefs[chaveSom(cat)]);
+  const sonoro = p.teste ? p.teste.sonoro : Boolean(prefs[chaveSom(cat)]);
   const urgente = sonoro || p.tipo === 'alarme';
-  const { data: todos } = await db.from('rastreio_push_tokens').select('id, token, sessao_id').eq('cliente_id', p.clienteId).limit(20);
+  let consulta = db.from('rastreio_push_tokens').select('id, token, sessao_id').eq('cliente_id', p.clienteId);
+  if (p.teste) consulta = consulta.eq('sessao_id', p.teste.sessaoId);
+  const { data: todos } = await consulta.limit(20);
   if (!todos?.length) return 0;
   // Celular de acesso extra: só alerta de veículo liberado; sessão revogada não recebe mais.
   const idsSessao = [...new Set(todos.map(t => t.sessao_id).filter(Boolean))] as number[];

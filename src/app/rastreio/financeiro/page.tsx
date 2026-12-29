@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { ArrowLeft, Loader2, Wallet, RefreshCw, PlugZap, CheckCircle2, AlertTriangle, ExternalLink, Send, FileText, Settings2, X, Plus, Banknote, Trash2, FileSignature, Copy } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useRastreioAccess, apiRastreio, fmtMoeda } from '../shared';
+import type { Plano } from '@/lib/rastreioPlanos';
 
 type Status = {
   conectado: boolean; ambiente: string | null; webhook: boolean; splitAtivo: boolean; podeGerir: boolean; ehDiretor: boolean;
@@ -12,14 +13,16 @@ type Status = {
     emp_razao: string | null; emp_documento: string | null; emp_endereco: string | null; emp_cidade: string | null; emp_uf: string | null; emp_telefone: string | null; emp_email: string | null;
     contrato_fidelidade_meses: number; contrato_valor_equipamento: number; contrato_taxa_instalacao: number; contrato_texto_extra: string | null;
     preco_combustivel?: number; dias_sem_comunicacao?: number; email_alarmes?: boolean;
+    planos: Plano[];
   };
 };
 type Contrato = { id: number; cliente_id: string; status: string; link_empresa: string | null; link_cliente: string | null; created_at: string; assinado_em: string | null; arquivos: { nome: string; path: string }[] | null };
 type Avulsa = { clienteId: string; nome: string; descricao: string; valor: string; vencimento: string; forma: string; parcelas: number };
-const DESCRICOES = ['Instalação do rastreador', 'Equipamento (rastreador)', 'Visita técnica', 'Troca/reinstalação do rastreador', 'Mensalidade avulsa'];
+const DESCRICOES = ['Instalação do rastreador', 'Adesão e instalação do rastreador', 'Equipamento (rastreador)', 'Visita técnica', 'Troca/reinstalação do rastreador', 'Mensalidade avulsa'];
 type Cli = {
   id: string; nome: string; telefone: string | null; documento: string | null; mensalidade: number; dia_vencimento: number | null; status: string;
   asaas_assinatura_id: string | null; assinatura_status: string | null; forma_pagamento: string; em_atraso_desde: string | null; suspenso_automatico: boolean;
+  valor_adesao: number | null;
 };
 type Cob = {
   id: number; cliente_id: string; valor: number; valor_liquido: number | null; taxa_wegrow: number | null; vencimento: string | null; pago_em: string | null;
@@ -62,7 +65,7 @@ export default function RastreioFinanceiroPage() {
   }, []);
   const carregarClientes = useCallback(async () => {
     const { data } = await supabase.from('rastreio_clientes')
-      .select('id, nome, telefone, documento, mensalidade, dia_vencimento, status, asaas_assinatura_id, assinatura_status, forma_pagamento, em_atraso_desde, suspenso_automatico')
+      .select('id, nome, telefone, documento, mensalidade, dia_vencimento, status, asaas_assinatura_id, assinatura_status, forma_pagamento, em_atraso_desde, suspenso_automatico, valor_adesao')
       .neq('status', 'cancelado').order('nome');
     setClientes((data as Cli[]) || []);
   }, []);
@@ -248,7 +251,7 @@ export default function RastreioFinanceiroPage() {
                       <button onClick={() => confirm(`Cancelar a cobrança automática de ${c.nome}? As mensalidades em aberto são removidas no Asaas.`) && acao('cancelar', { clienteId: c.id }, () => `${c.nome}: cobrança cancelada.`)}
                         disabled={!!ocupado} className="text-[10px] font-black uppercase text-slate-500 hover:text-red-400">Cancelar</button>
                     )}
-                    <button onClick={() => setAvulsa({ clienteId: c.id, nome: c.nome, descricao: DESCRICOES[0], valor: st.config.contrato_taxa_instalacao ? String(st.config.contrato_taxa_instalacao).replace('.', ',') : '', vencimento: new Date(Date.now() + 3 * 86400_000).toLocaleDateString('en-CA'), forma: 'UNDEFINED', parcelas: 1 })}
+                    <button onClick={() => setAvulsa({ clienteId: c.id, nome: c.nome, descricao: Number(c.valor_adesao) > 0 ? 'Adesão e instalação do rastreador' : DESCRICOES[0], valor: Number(c.valor_adesao) > 0 ? String(c.valor_adesao).replace('.', ',') : st.config.contrato_taxa_instalacao ? String(st.config.contrato_taxa_instalacao).replace('.', ',') : '', vencimento: new Date(Date.now() + 3 * 86400_000).toLocaleDateString('en-CA'), forma: 'UNDEFINED', parcelas: 1 })}
                       disabled={!!ocupado} title="Cobrança avulsa: instalação, equipamento, visita..." className="inline-flex items-center gap-1 bg-white/5 border border-white/10 px-2.5 py-1.5 rounded-lg font-black text-[10px] uppercase disabled:opacity-40"><Plus size={12} /> Avulsa</button>
                   </div>
                 )}
@@ -358,6 +361,7 @@ export default function RastreioFinanceiroPage() {
               </label>
               <p className="text-[11px] text-slate-500 mt-1">Vai para o e-mail da empresa informado em Dados do contrato.</p>
             </div>
+            <TabelaPrecos planos={cfg.planos || []} on={planos => setCfg({ ...cfg, planos })} inp={inp} />
             <div className="border-t border-white/10 mt-5 pt-4">
               <p className="font-black uppercase text-sm mb-1 flex items-center gap-2"><FileSignature size={16} /> Dados do contrato</p>
               <p className="text-[11px] text-slate-500 mb-3">Vão no contrato de rastreamento que o cliente assina pelo celular. Modelo padrão com comodato do equipamento, bloqueio e LGPD: vale revisar com um advogado.</p>
@@ -469,6 +473,33 @@ function Card({ l, v, c, sub }: { l: string; v: string; c?: string; sub?: string
       <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1">{l}</p>
       <p className={`text-xl font-black ${c || 'text-white'}`}>{v}</p>
       {sub && <p className="text-[11px] text-slate-500">{sub}</p>}
+    </div>
+  );
+}
+
+/** Regras → Planos e preços: mensalidade de cada plano e a faixa da adesão que o vendedor pode negociar. */
+function TabelaPrecos({ planos, on, inp }: { planos: Plano[]; on: (p: Plano[]) => void; inp: string }) {
+  const muda = (i: number, d: Partial<Plano>) => on(planos.map((p, j) => (j === i ? { ...p, ...d } : p)));
+  const valor = (x: string) => Number(x.replace(',', '.')) || 0;
+  return (
+    <div className="border-t border-white/10 mt-5 pt-4">
+      <p className="font-black uppercase text-sm mb-1 flex items-center gap-2"><Banknote size={16} /> Planos e preços</p>
+      <p className="text-[11px] text-slate-500 mb-3">Aparecem no cadastro do cliente: escolher o plano preenche a mensalidade, e o vendedor coloca a adesão negociada dentro da faixa.</p>
+      <div className="space-y-2">
+        {planos.map((p, i) => (
+          <div key={`${i}-${p.id}-${planos.length}`} className="rounded-xl border border-white/10 bg-white/[0.03] p-3 grid grid-cols-2 md:grid-cols-6 gap-2 items-end">
+            <label className="col-span-2"><span className="text-[10px] font-black uppercase text-slate-500">Plano</span><input value={p.nome} onChange={e => muda(i, { nome: e.target.value })} className={`${inp} mt-1`} placeholder="Ex.: Com bloqueio" /></label>
+            <label><span className="text-[10px] font-black uppercase text-slate-500">Mensalidade</span><input defaultValue={p.mensalidade ? String(p.mensalidade).replace('.', ',') : ''} onChange={e => muda(i, { mensalidade: valor(e.target.value) })} className={`${inp} mt-1`} inputMode="decimal" /></label>
+            <label><span className="text-[10px] font-black uppercase text-slate-500">Adesão mín.</span><input defaultValue={p.adesao_min ? String(p.adesao_min).replace('.', ',') : ''} onChange={e => muda(i, { adesao_min: valor(e.target.value) })} className={`${inp} mt-1`} inputMode="decimal" /></label>
+            <label><span className="text-[10px] font-black uppercase text-slate-500">Adesão máx.</span><input defaultValue={p.adesao_max ? String(p.adesao_max).replace('.', ',') : ''} onChange={e => muda(i, { adesao_max: valor(e.target.value) })} className={`${inp} mt-1`} inputMode="decimal" /></label>
+            <div className="flex items-center justify-between gap-2 min-h-[42px]">
+              <label className="flex items-center gap-1.5 text-xs text-slate-300"><input type="checkbox" checked={p.bloqueio} onChange={e => muda(i, { bloqueio: e.target.checked })} className="accent-emerald-500 w-4 h-4" /> Bloqueio</label>
+              <button type="button" onClick={() => on(planos.filter((_, j) => j !== i))} title="Remover plano" className="p-2 rounded-lg text-slate-500 hover:text-red-400"><Trash2 size={14} /></button>
+            </div>
+          </div>
+        ))}
+      </div>
+      <button type="button" onClick={() => on([...planos, { id: '', nome: '', mensalidade: 0, bloqueio: false, adesao_min: 0, adesao_max: 0 }])} className="mt-2 inline-flex items-center gap-1 bg-white/5 border border-white/10 px-3 py-2 rounded-lg font-black text-[10px] uppercase"><Plus size={12} /> Adicionar plano</button>
     </div>
   );
 }

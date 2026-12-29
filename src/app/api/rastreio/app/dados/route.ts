@@ -3,6 +3,7 @@ import { marcaDaEmpresa } from '@/lib/rastreioMarcas';
 import { supabaseAdmin } from '@/lib/acessoEmpresa';
 import { COOKIE_APP, obterSessaoApp, opcoesCookie, soVeiculosDaSessao } from '@/lib/rastreioApp';
 import { ALERTAS_PADRAO } from '@/lib/rastreioPush';
+import { categoriaAlerta, chaveSom } from '@/lib/rastreioAlertas';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,11 +24,15 @@ export async function GET(req: NextRequest) {
   const ids = (veiculos || []).map(v => v.id);
   // Tipos que o cliente desligou em Notificações também somem da lista de alertas do app.
   const prefs = { ...ALERTAS_PADRAO, ...((cliente?.app_alertas as Record<string, boolean> | null) || {}) };
-  const ocultos = ['online', 'resposta_aparelho', ...Object.keys(prefs).filter(k => !prefs[k])];
+  // "bateria" é um alarme: o tipo 'alarme' só sai da busca se as duas categorias estiverem desligadas.
+  const ocultos = ['online', 'resposta_aparelho', ...Object.keys(ALERTAS_PADRAO).filter(k => k !== 'bateria' && !prefs[k] && (k !== 'alarme' || !prefs.bateria))];
   const { data: alertas } = ids.length
     ? await db.from('rastreio_eventos').select('id, veiculo_id, tipo, mensagem, lat, lng, ocorrido_em')
         .in('veiculo_id', ids).not('tipo', 'in', `(${ocultos.join(',')})`).order('ocorrido_em', { ascending: false }).limit(30)
     : { data: [] };
+  const alertasVisiveis = (alertas || []).filter(a => prefs[categoriaAlerta(a.tipo, a.mensagem)] !== false);
+  // Categorias com alerta sonoro ligado (a tela toca a sirene quando chega um desses)
+  const sons = Object.keys(ALERTAS_PADRAO).filter(k => prefs[k] && prefs[chaveSom(k)]);
 
   // Mensalidades em aberto (para o botão "Pagar"): vencidas e a que vence nos próximos 10 dias.
   const limite = new Date(Date.now() + 10 * 86400_000).toISOString().slice(0, 10);
@@ -41,7 +46,8 @@ export async function GET(req: NextRequest) {
       titular: !s.nome, podeBloquear: s.podeBloquear,
     },
     veiculos: veiculos || [],
-    alertas: alertas || [],
+    alertas: alertasVisiveis,
+    sons,
     cobrancas: cobrancas || [],
   });
   if (cookie) r.cookies.set(COOKIE_APP, cookie, opcoesCookie()); // empurra o vencimento do cookie

@@ -6,6 +6,7 @@ export type ClienteRastreio = {
   telefone: string | null; email: string | null; endereco: string | null; cidade: string | null;
   mensalidade: number; dia_vencimento: number | null; status: 'ativo' | 'suspenso' | 'cancelado'; observacoes: string | null;
   relatorio_email?: 'semanal' | 'mensal' | null;
+  plano?: string | null; valor_adesao?: number | null; // tabela de preços (Financeiro → Regras)
 };
 
 export type Veiculo = {

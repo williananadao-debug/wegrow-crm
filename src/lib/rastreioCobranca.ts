@@ -8,6 +8,7 @@
 //  registrarPagamento()  espelha um pagamento (webhook/sincronização) e aplica atraso/suspensão
 //  sincronizarEmpresa()  rede de segurança diária do webhook
 import { randomBytes } from 'crypto';
+import { normalizarPlanos, type Plano } from '@/lib/rastreioPlanos';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { asaas } from '@/lib/asaas';
 
@@ -23,12 +24,13 @@ export type ConfigCobranca = {
   emp_razao: string | null; emp_documento: string | null; emp_endereco: string | null; emp_cidade: string | null; emp_uf: string | null;
   emp_telefone: string | null; emp_email: string | null;
   contrato_fidelidade_meses: number; contrato_valor_equipamento: number; contrato_taxa_instalacao: number; contrato_texto_extra: string | null;
+  planos: Plano[]; // tabela de preços (lib/rastreioPlanos)
 };
 const PADRAO: ConfigCobranca = {
   taxa_wegrow_pct: 0, dias_suspensao: 10, multa_pct: 2, juros_mes_pct: 1,
   nfse_automatica: false, nfse_servico_codigo: null, nfse_servico_descricao: 'Serviço de monitoramento e rastreamento veicular', webhook_token: null,
   emp_razao: null, emp_documento: null, emp_endereco: null, emp_cidade: null, emp_uf: null, emp_telefone: null, emp_email: null,
-  contrato_fidelidade_meses: 12, contrato_valor_equipamento: 0, contrato_taxa_instalacao: 0, contrato_texto_extra: null,
+  contrato_fidelidade_meses: 12, contrato_valor_equipamento: 0, contrato_taxa_instalacao: 0, contrato_texto_extra: null, planos: [],
 };
 
 export async function carregarConfig(db: SupabaseClient, empresaId: string): Promise<ConfigCobranca> {
@@ -38,6 +40,7 @@ export async function carregarConfig(db: SupabaseClient, empresaId: string): Pro
     ...c, taxa_wegrow_pct: Number(c.taxa_wegrow_pct) || 0, multa_pct: Number(c.multa_pct) || 0, juros_mes_pct: Number(c.juros_mes_pct) || 0, dias_suspensao: Number(c.dias_suspensao),
     contrato_fidelidade_meses: Number(c.contrato_fidelidade_meses) || 0, contrato_valor_equipamento: Number(c.contrato_valor_equipamento) || 0,
     contrato_taxa_instalacao: Number(c.contrato_taxa_instalacao) || 0,
+    planos: normalizarPlanos(c.planos),
   };
 }
 

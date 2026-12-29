@@ -19,6 +19,7 @@ const moeda = (v: number) => 'R$ ' + Number(v || 0).toLocaleString('pt-BR', { mi
 type ClienteContrato = {
   id: string; tipo: string; nome: string; documento: string | null; email: string | null; telefone: string | null;
   endereco: string | null; cidade: string | null; mensalidade: number; dia_vencimento: number | null; forma_pagamento: string | null;
+  plano?: string | null; valor_adesao?: number | null;
 };
 type VeiculoContrato = { placa: string; descricao: string | null; tem_bloqueio: boolean; modelo_rastreador: string | null; imei: string };
 
@@ -86,8 +87,11 @@ export function gerarContratoRastreioPdf(cfg: ConfigCobranca, c: ClienteContrato
 
       titulo('3. VALORES E PAGAMENTO');
       const formaTxt: Record<string, string> = { BOLETO: 'boleto bancário', PIX: 'Pix', CREDIT_CARD: 'cartão de crédito recorrente', UNDEFINED: 'boleto, Pix ou cartão, à escolha do CONTRATANTE' };
-      par(`3.1. Mensalidade de ${moeda(c.mensalidade)}, com vencimento todo dia ${c.dia_vencimento || 10}, paga por ${formaTxt[c.forma_pagamento || 'UNDEFINED'] || formaTxt.UNDEFINED}, pelo link enviado ao CONTRATANTE.`);
-      if (cfg.contrato_taxa_instalacao > 0) par(`3.2. Taxa de instalação de ${moeda(cfg.contrato_taxa_instalacao)}, cobrada uma única vez.`);
+      const plano = cfg.planos.find(p => p.id === c.plano);
+      par(`3.1. ${plano ? `Plano ${plano.nome}${plano.bloqueio ? ' (com bloqueio remoto)' : ''}: m` : 'M'}ensalidade de ${moeda(c.mensalidade)}, com vencimento todo dia ${c.dia_vencimento || 10}, paga por ${formaTxt[c.forma_pagamento || 'UNDEFINED'] || formaTxt.UNDEFINED}, pelo link enviado ao CONTRATANTE.`);
+      // Adesão negociada com o cliente (cadastro) vale mais que a taxa padrão das Regras.
+      const adesao = Number(c.valor_adesao) > 0 ? Number(c.valor_adesao) : cfg.contrato_taxa_instalacao;
+      if (adesao > 0) par(`3.2. Taxa de adesão e instalação de ${moeda(adesao)}, cobrada uma única vez.`);
       par(`3.3. Atraso: multa de ${cfg.multa_pct}% e juros de ${cfg.juros_mes_pct}% ao mês. Com mais de ${cfg.dias_suspensao} dias de atraso, o acesso ao aplicativo pode ser suspenso até a regularização; o pagamento reativa o acesso automaticamente.`);
       par('3.4. A mensalidade é reajustada a cada 12 meses pelo IPCA (IBGE) ou outro índice que o substitua.');
 
@@ -162,7 +166,7 @@ export async function enviarContrato(db: SupabaseClient, empresaId: string, clie
   if (!DOCUSEAL_URL || !DOCUSEAL_TOKEN) throw new Error('Assinatura eletrônica não configurada no servidor (DOCUSEAL_URL/DOCUSEAL_TOKEN).');
   const [cfg, { data: cli }, { data: veics }] = await Promise.all([
     carregarConfig(db, empresaId),
-    db.from('rastreio_clientes').select('id, tipo, nome, documento, email, telefone, endereco, cidade, mensalidade, dia_vencimento, forma_pagamento').eq('id', clienteId).eq('empresa_id', empresaId).maybeSingle(),
+    db.from('rastreio_clientes').select('id, tipo, nome, documento, email, telefone, endereco, cidade, mensalidade, dia_vencimento, forma_pagamento, plano, valor_adesao').eq('id', clienteId).eq('empresa_id', empresaId).maybeSingle(),
     db.from('rastreio_veiculos').select('placa, descricao, tem_bloqueio, modelo_rastreador, imei').eq('cliente_id', clienteId).eq('empresa_id', empresaId).eq('status', 'ativo').order('placa'),
   ]);
   if (!cli) throw new Error('Cliente não encontrado.');

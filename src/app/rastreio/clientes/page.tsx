@@ -4,12 +4,13 @@ import Link from 'next/link';
 import { ArrowLeft, Loader2, Plus, Search, Users, Car, Pencil, X, Lock, Phone, Smartphone, Trash2, Copy, Check, MessageCircle, Mail, UserPlus, ShieldOff } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import BotaoLerCodigo from '@/components/BotaoLerCodigo';
+import { normalizarPlanos, fmtReal, faixaAdesao, type Plano } from '@/lib/rastreioPlanos';
 import {
   useRastreioAccess, COLUNAS_VEICULO, situacao, SITUACAO_INFO, fmtMoeda, mascaraPlaca, mascaraDocumento, apiRastreio,
   type ClienteRastreio, type Veiculo,
 } from '../shared';
 
-const CLIENTE_VAZIO = { tipo: 'PF' as 'PF' | 'PJ', nome: '', documento: '', telefone: '', email: '', endereco: '', cidade: '', mensalidade: '', dia_vencimento: '10', status: 'ativo', observacoes: '', relatorio_email: '' };
+const CLIENTE_VAZIO = { tipo: 'PF' as 'PF' | 'PJ', nome: '', documento: '', telefone: '', email: '', endereco: '', cidade: '', mensalidade: '', dia_vencimento: '10', status: 'ativo', observacoes: '', relatorio_email: '', plano: '', valor_adesao: '' };
 const VEICULO_VAZIO = {
   placa: '', descricao: '', tipo: 'carro', imei: '', modelo_rastreador: '', chip_numero: '', chip_operadora: '',
   tem_bloqueio: true, ignicao_virtual: false, instalado_em: new Date().toLocaleDateString('en-CA'), instalado_por: '', limite_velocidade: '', grupo: '', odometro: '', consumo: '', horarioAtivo: false, horarioDias: [1, 2, 3, 4, 5] as number[], horarioIni: '07:00', horarioFim: '19:00',
@@ -44,6 +45,13 @@ export default function RastreioClientesPage() {
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState('');
   const [aviso, setAviso] = useState('');
+  // Tabela de preços da empresa (Financeiro → Regras → Planos e preços)
+  const [planos, setPlanos] = useState<Plano[]>([]);
+  useEffect(() => {
+    if (!empresaId) return;
+    supabase.from('rastreio_cobranca_config').select('planos').eq('empresa_id', empresaId).maybeSingle()
+      .then(({ data }) => setPlanos(normalizarPlanos((data as { planos?: unknown } | null)?.planos)));
+  }, [empresaId]);
 
   const carregar = useCallback(async () => {
     if (!empresaId) return;
@@ -108,6 +116,7 @@ export default function RastreioClientesPage() {
       tipo: c.tipo, nome: c.nome, documento: c.documento ? mascaraDocumento(c.documento) : '', telefone: c.telefone || '', email: c.email || '',
       endereco: c.endereco || '', cidade: c.cidade || '', mensalidade: String(c.mensalidade ?? ''), dia_vencimento: String(c.dia_vencimento ?? '10'),
       status: c.status, observacoes: c.observacoes || '', relatorio_email: c.relatorio_email || '',
+      plano: c.plano || '', valor_adesao: c.valor_adesao != null ? String(c.valor_adesao).replace('.', ',') : '',
     });
     setErro('');
     setModal({ tipo: 'cliente', cliente: c });
@@ -118,6 +127,7 @@ export default function RastreioClientesPage() {
     email: cf.email.trim() || null, endereco: cf.endereco.trim() || null, cidade: cf.cidade.trim() || null,
     mensalidade: Number(String(cf.mensalidade).replace(',', '.')) || 0, dia_vencimento: Number(cf.dia_vencimento) || null,
     status: cf.status, observacoes: cf.observacoes.trim() || null, relatorio_email: cf.relatorio_email || null,
+    plano: cf.plano || null, valor_adesao: cf.valor_adesao.trim() ? Number(cf.valor_adesao.replace(/\./g, '').replace(',', '.')) || 0 : null,
   });
   // Hodômetro informado = novo ponto de partida (o cron soma os km do rastreador a partir de hoje).
   const dadosOdometro = (anterior?: number | null) => {
@@ -578,6 +588,27 @@ Depois de entrar, adicione o app à tela inicial do celular. Guarde esta senha.`
                   <div className="col-span-2"><label className={lbl}>E-mail</label><input value={cf.email} onChange={e => setCf({ ...cf, email: e.target.value })} className={inp} type="email" /></div>
                   <div className="col-span-2"><label className={lbl}>Cidade</label><input value={cf.cidade} onChange={e => setCf({ ...cf, cidade: e.target.value })} className={inp} /></div>
                   <div className="col-span-2 md:col-span-4"><label className={lbl}>Endereço</label><input value={cf.endereco} onChange={e => setCf({ ...cf, endereco: e.target.value })} className={inp} /></div>
+                  {planos.length > 0 && (
+                    <div className="col-span-2">
+                      <label className={lbl}>Plano</label>
+                      <select value={cf.plano} onChange={e => { const p = planos.find(x => x.id === e.target.value); setCf({ ...cf, plano: e.target.value, ...(p ? { mensalidade: String(p.mensalidade).replace('.', ',') } : {}) }); }} className={inp}>
+                        <option value="" className="bg-[#0B1120]">Sem plano (valor livre)</option>
+                        {planos.map(p => <option key={p.id} value={p.id} className="bg-[#0B1120]">{p.nome} · {fmtReal(p.mensalidade)}/mês</option>)}
+                      </select>
+                    </div>
+                  )}
+                  {(() => {
+                    const p = planos.find(x => x.id === cf.plano);
+                    const v = Number(cf.valor_adesao.replace(/\./g, '').replace(',', '.'));
+                    const fora = p && p.adesao_max > 0 && cf.valor_adesao.trim() && (v < p.adesao_min || v > p.adesao_max);
+                    return (
+                      <div className="col-span-2">
+                        <label className={lbl}>Adesão negociada (R$)</label>
+                        <input value={cf.valor_adesao} onChange={e => setCf({ ...cf, valor_adesao: e.target.value })} className={inp} inputMode="decimal" placeholder={p && p.adesao_max > 0 ? String(p.adesao_min).replace('.', ',') : '0,00'} />
+                        {p && p.adesao_max > 0 && <p className={`text-[10px] mt-1 ${fora ? 'text-amber-300 font-bold' : 'text-slate-500'}`}>{fora ? 'Fora da faixa do plano: ' : 'Faixa do plano: '}{faixaAdesao(p)}</p>}
+                      </div>
+                    );
+                  })()}
                   <div><label className={lbl}>Mensalidade (R$)</label><input value={cf.mensalidade} onChange={e => setCf({ ...cf, mensalidade: e.target.value })} className={inp} inputMode="decimal" placeholder="69,90" /></div>
                   <div><label className={lbl}>Vencimento (dia)</label><input value={cf.dia_vencimento} onChange={e => setCf({ ...cf, dia_vencimento: e.target.value.replace(/\D/g, '').slice(0, 2) })} className={inp} inputMode="numeric" /></div>
                   {modal.tipo === 'cliente' && (

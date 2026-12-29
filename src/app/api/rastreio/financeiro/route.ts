@@ -6,6 +6,7 @@ import {
   criarCobrancaAvulsa, receberEmDinheiro, cancelarCobranca,
 } from '@/lib/rastreioCobranca';
 import { enviarContrato, linkArquivoContrato } from '@/lib/rastreioContrato';
+import { normalizarPlanos } from '@/lib/rastreioPlanos';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -91,6 +92,7 @@ export async function POST(req: NextRequest) {
         ...(c.preco_combustivel != null ? { preco_combustivel: n(c.preco_combustivel, 0, 50, 6) } : {}),
         ...(c.dias_sem_comunicacao != null ? { dias_sem_comunicacao: Math.round(n(c.dias_sem_comunicacao, 1, 60, 2)) } : {}),
         ...(c.email_alarmes != null ? { email_alarmes: Boolean(c.email_alarmes) } : {}),
+        ...(Array.isArray(c.planos) ? { planos: normalizarPlanos(c.planos) } : {}),
         ...(c.contrato ? (() => {
           const k = c.contrato as Record<string, unknown>;
           const t = (x: unknown, max = 200) => String(x || '').trim().slice(0, max) || null;

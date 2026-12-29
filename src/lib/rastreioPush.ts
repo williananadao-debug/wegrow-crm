@@ -4,17 +4,18 @@
 // Sem ela, nada é enviado (o alerta continua aparecendo no app e no painel).
 import { createSign } from 'crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { categoriaAlerta, chaveSom } from '@/lib/rastreioAlertas';
 
 type ContaServico = { project_id: string; client_email: string; private_key: string };
 
 // Alertas que o cliente recebe no celular por padrão (pode mudar no app).
 export const ALERTAS_PADRAO: Record<string, boolean> = {
-  alarme: true, cerca: true, velocidade: true, comando: true, offline: true, manutencao: true,
+  bateria: true, alarme: true, cerca: true, velocidade: true, comando: true, offline: true, manutencao: true,
   // Ignição vem ligada; o cliente desliga em Notificações se não quiser (vale para o celular e a lista do app).
   ignicao_ligada: true, ignicao_desligada: true, horario: true,
 };
 export const NOMES_ALERTA: Record<string, string> = {
-  alarme: 'Alarmes (bateria cortada, violação, pânico)', cerca: 'Entrada e saída de cercas', velocidade: 'Excesso de velocidade',
+  bateria: 'Bateria do veículo cortada (sem energia)', alarme: 'Outros alarmes (violação, pânico, vibração)', cerca: 'Entrada e saída de cercas', velocidade: 'Excesso de velocidade',
   comando: 'Bloqueio e desbloqueio', offline: 'Rastreador sem comunicação', manutencao: 'Manutenção vencendo',
   ignicao_ligada: 'Ignição ligada', ignicao_desligada: 'Ignição desligada', horario: 'Uso fora do horário permitido',
 };
@@ -61,7 +62,12 @@ export async function notificarCliente(
   const { data: cli } = await db.from('rastreio_clientes').select('app_alertas, status').eq('id', p.clienteId).maybeSingle();
   if (!cli || cli.status === 'cancelado') return 0;
   const prefs = { ...ALERTAS_PADRAO, ...((cli.app_alertas as Record<string, boolean> | null) || {}) };
-  if (!prefs[p.tipo]) return 0;
+  const cat = categoriaAlerta(p.tipo, p.corpo);
+  if (!prefs[cat]) return 0;
+  // Alerta sonoro (o cliente liga por tipo em "Quais alertas receber"): canal de alarme no Android,
+  // aviso sensível ao tempo no iPhone; com o app aberto, a tela toca a sirene (meu-rastreio).
+  const sonoro = Boolean(prefs[chaveSom(cat)]);
+  const urgente = sonoro || p.tipo === 'alarme';
   const { data: todos } = await db.from('rastreio_push_tokens').select('id, token, sessao_id').eq('cliente_id', p.clienteId).limit(20);
   if (!todos?.length) return 0;
   // Celular de acesso extra: só alerta de veículo liberado; sessão revogada não recebe mais.
@@ -88,9 +94,9 @@ export async function notificarCliente(
         message: {
           token: t.token,
           notification: { title: p.titulo, body: p.corpo },
-          data: { tipo: p.tipo, veiculoId: p.veiculoId || '' },
-          android: { priority: p.tipo === 'alarme' ? 'HIGH' : 'NORMAL', notification: { channel_id: p.tipo === 'alarme' ? 'alarmes' : 'alertas' } },
-          apns: { payload: { aps: { sound: 'default', ...(p.tipo === 'alarme' ? { 'interruption-level': 'time-sensitive' } : {}) } } },
+          data: { tipo: p.tipo, categoria: cat, sonoro: sonoro ? '1' : '', veiculoId: p.veiculoId || '' },
+          android: { priority: urgente ? 'HIGH' : 'NORMAL', notification: { channel_id: sonoro ? 'alarme_sonoro' : urgente ? 'alarmes' : 'alertas', ...(sonoro ? { default_sound: true, default_vibrate_timings: false, vibrate_timings: ['0.8s', '0.4s', '0.8s', '0.4s', '0.8s'], notification_priority: 'PRIORITY_MAX' } : {}) } },
+          apns: { headers: urgente ? { 'apns-priority': '10' } : {}, payload: { aps: { sound: 'default', ...(urgente ? { 'interruption-level': 'time-sensitive' } : {}) } } },
         },
       }),
       signal: AbortSignal.timeout(8000),

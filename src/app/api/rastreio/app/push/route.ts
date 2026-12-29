@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/acessoEmpresa';
 import { COOKIE_APP, obterSessaoApp } from '@/lib/rastreioApp';
 import { ALERTAS_PADRAO, NOMES_ALERTA } from '@/lib/rastreioPush';
+import { chaveSom } from '@/lib/rastreioAlertas';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,7 +23,9 @@ export async function POST(req: NextRequest) {
   const corpo = await req.json().catch(() => ({}));
 
   if (corpo.alertas && typeof corpo.alertas === 'object') {
-    const limpo = Object.fromEntries(Object.keys(ALERTAS_PADRAO).map(k => [k, Boolean(corpo.alertas[k])]));
+    // Recebe ou não cada tipo, e se ele toca como alerta sonoro (som_<tipo>).
+    const chaves = Object.keys(ALERTAS_PADRAO).flatMap(k => [k, chaveSom(k)]);
+    const limpo = Object.fromEntries(chaves.map(k => [k, Boolean(corpo.alertas[k])]));
     await db.from('rastreio_clientes').update({ app_alertas: limpo }).eq('id', s.clienteId);
     return NextResponse.json({ ok: true });
   }

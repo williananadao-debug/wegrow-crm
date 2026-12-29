@@ -52,6 +52,7 @@ export default function RastreioFinanceiroPage() {
   const [ocupado, setOcupado] = useState('');
   const [aviso, setAviso] = useState<{ ok: boolean; t: string } | null>(null);
   const [chave, setChave] = useState('');
+  const [trocandoChave, setTrocandoChave] = useState(false);
   const [ambiente, setAmbiente] = useState<'producao' | 'sandbox'>('producao');
   const [cfgAberta, setCfgAberta] = useState(false);
   const [cfg, setCfg] = useState<Status['config'] | null>(null);
@@ -97,7 +98,15 @@ export default function RastreioFinanceiroPage() {
       setAviso({ ok: true, t: ok(r) });
       await Promise.all([carregarStatus(), carregarClientes(), carregarCobs(), carregarContratos()]);
       return r as Record<string, unknown>;
-    } catch (e) { setAviso({ ok: false, t: (e as Error).message }); return null; }
+    } catch (e) {
+      const m = (e as Error).message;
+      // Chave apagada/trocada no Asaas: explica o que fazer em vez de só repetir o erro do Asaas
+      if (/chave de api fornecida é inválida|invalid_access_token/i.test(m)) {
+        setAviso({ ok: false, t: 'O Asaas recusou a chave da empresa (ela foi apagada, trocada ou desativada no Asaas). Gere uma chave nova no Asaas (Integrações → Chaves de API) e cole em "Trocar a chave do Asaas", logo abaixo.' });
+        setTrocandoChave(true);
+      } else setAviso({ ok: false, t: m });
+      return null;
+    }
     finally { setOcupado(''); }
   };
 
@@ -179,9 +188,10 @@ export default function RastreioFinanceiroPage() {
         </div>
       )}
 
-      {!st.conectado ? (
+      {!st.conectado || trocandoChave ? (
         <div className="bg-[#0F172A] border border-amber-500/30 rounded-2xl p-5 mb-4 max-w-2xl">
-          <p className="font-black text-lg flex items-center gap-2 mb-1"><PlugZap size={18} className="text-amber-400" /> Conecte a conta Asaas da empresa</p>
+          <p className="font-black text-lg flex items-center gap-2 mb-1"><PlugZap size={18} className="text-amber-400" /> {st.conectado ? 'Trocar a chave do Asaas' : 'Conecte a conta Asaas da empresa'}
+            {st.conectado && <button onClick={() => setTrocandoChave(false)} className="ml-auto p-1 rounded-lg hover:bg-white/10" aria-label="Fechar"><X size={14} /></button>}</p>
           <p className="text-sm text-slate-400 mb-3">As mensalidades dos clientes caem direto na conta Asaas da sua empresa (boleto, Pix e cartão recorrente). Abrir conta no Asaas é grátis.</p>
           <ol className="text-sm text-slate-300 list-decimal ml-5 space-y-1 mb-4">
             <li>Crie a conta em <a href="https://www.asaas.com" target="_blank" rel="noreferrer" className="text-sky-400 underline">asaas.com</a> com o CNPJ da empresa e envie os documentos pedidos.</li>
@@ -196,7 +206,7 @@ export default function RastreioFinanceiroPage() {
                   <option value="producao">Produção (dinheiro de verdade)</option>
                   <option value="sandbox">Sandbox (teste)</option>
                 </select>
-                <button onClick={() => acao('conectar', { apiKey: chave, ambiente }, r => `Asaas conectado: ${r.nome || r.email}. Aviso de pagamento: ${r.webhook}.`).then(() => setChave(''))}
+                <button onClick={() => acao('conectar', { apiKey: chave, ambiente }, r => `Asaas conectado: ${r.nome || r.email}. Aviso de pagamento: ${r.webhook}.`).then(r => { setChave(''); if (r) setTrocandoChave(false); })}
                   disabled={!!ocupado || chave.length < 20} className="ml-auto bg-[#22C55E] text-[#0B1120] px-5 py-2.5 rounded-xl font-black text-xs uppercase disabled:opacity-40 inline-flex items-center gap-2">
                   {ocupado === 'conectar' && <Loader2 size={14} className="animate-spin" />} Conectar
                 </button>
@@ -208,6 +218,7 @@ export default function RastreioFinanceiroPage() {
         <p className="text-xs text-slate-500 mb-4 flex items-center gap-1">
           <CheckCircle2 size={13} className="text-emerald-400" /> Asaas conectado{st.ambiente === 'sandbox' ? ' (SANDBOX — teste)' : ''}
           {st.webhook ? ' · aviso de pagamento ativo' : ''}{st.config.nfse_automatica ? ' · NF automática ligada' : ''}
+          {st.ehDiretor && <button onClick={() => setTrocandoChave(true)} className="ml-2 text-sky-400 underline font-bold">Trocar chave do Asaas</button>}
         </p>
       )}
 

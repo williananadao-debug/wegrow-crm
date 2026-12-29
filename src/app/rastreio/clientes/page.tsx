@@ -153,6 +153,11 @@ export default function RastreioClientesPage() {
     return '';
   };
 
+  // Plano do cliente do veículo aberto: com plano, o relé de bloqueio segue o plano e fica travado.
+  const idPlanoVeiculo = !modal ? '' : modal.tipo === 'veiculo' ? clientes.find(c => c.id === modal.veiculo.cliente_id)?.plano || ''
+    : modal.tipo === 'instalacao' ? (modal.clienteId ? clientes.find(c => c.id === modal.clienteId)?.plano || '' : cf.plano) : '';
+  const planoVeiculo = planos.find(p => p.id === idPlanoVeiculo) || null;
+  const bloqueioDoPlano = () => (planoVeiculo ? { tem_bloqueio: planoVeiculo.bloqueio } : {});
   const salvar = async () => {
     if (!modal || !empresaId) return;
     setErro('');
@@ -162,13 +167,15 @@ export default function RastreioClientesPage() {
         if (!cf.nome.trim()) throw new Error('Informe o nome do cliente.');
         const { error } = await supabase.from('rastreio_clientes').update(dadosCliente()).eq('id', modal.cliente.id);
         if (error) throw error;
+        const pl = planos.find(p => p.id === cf.plano);
+        if (pl) await supabase.from('rastreio_veiculos').update({ tem_bloqueio: pl.bloqueio }).eq('cliente_id', modal.cliente.id).eq('empresa_id', empresaId as string);
         setAviso('Cliente atualizado.');
       } else {
         const msg = validarVeiculo();
         if (msg) throw new Error(msg);
         let veiculoId: string;
         if (modal.tipo === 'veiculo') {
-          const { error } = await supabase.from('rastreio_veiculos').update({ ...dadosVeiculo(), ...dadosOdometro(modal.veiculo.odometro_km) }).eq('id', modal.veiculo.id);
+          const { error } = await supabase.from('rastreio_veiculos').update({ ...dadosVeiculo(), ...bloqueioDoPlano(), ...dadosOdometro(modal.veiculo.odometro_km) }).eq('id', modal.veiculo.id);
           if (error) throw error;
           veiculoId = modal.veiculo.id;
         } else {
@@ -179,7 +186,7 @@ export default function RastreioClientesPage() {
             if (error) throw error;
             clienteId = data.id;
           }
-          const { data, error } = await supabase.from('rastreio_veiculos').insert({ empresa_id: empresaId, cliente_id: clienteId, ...dadosVeiculo(), ...dadosOdometro() }).select('id').single();
+          const { data, error } = await supabase.from('rastreio_veiculos').insert({ empresa_id: empresaId, cliente_id: clienteId, ...dadosVeiculo(), ...bloqueioDoPlano(), ...dadosOdometro() }).select('id').single();
           if (error) throw error;
           veiculoId = data.id;
         }
@@ -713,9 +720,9 @@ Depois de entrar, adicione o app à tela inicial do celular. Guarde esta senha.`
                     <datalist id="grupos-rastreio">{gruposExistentes.map(g => <option key={g} value={g} />)}</datalist>
                   </div>
                   <div><label className={lbl}>Instalador</label><input value={vf.instalado_por} onChange={e => setVf({ ...vf, instalado_por: e.target.value })} className={inp} /></div>
-                  <label className="col-span-2 flex items-center gap-2 text-sm text-slate-300 mt-5 cursor-pointer">
-                    <input type="checkbox" checked={vf.tem_bloqueio} onChange={e => setVf({ ...vf, tem_bloqueio: e.target.checked })} className="accent-sky-400 w-4 h-4" />
-                    Relé de bloqueio instalado
+                  <label className={`col-span-2 flex items-center gap-2 text-sm text-slate-300 mt-5 ${planoVeiculo ? 'cursor-not-allowed' : 'cursor-pointer'}`}>
+                    <input type="checkbox" checked={planoVeiculo ? planoVeiculo.bloqueio : vf.tem_bloqueio} disabled={!!planoVeiculo} onChange={e => setVf({ ...vf, tem_bloqueio: e.target.checked })} className="accent-sky-400 w-4 h-4 disabled:opacity-60" />
+                    <span>Relé de bloqueio instalado{planoVeiculo && <span className="block text-[11px] text-slate-500">Definido pelo plano {planoVeiculo.nome}{planoVeiculo.bloqueio ? ' (com bloqueio)' : ' (sem bloqueio)'}. Para mudar, troque o plano do cliente.</span>}</span>
                   </label>
                   <label className="col-span-2 flex items-start gap-2 text-sm text-slate-300 cursor-pointer">
                     <input type="checkbox" checked={vf.ignicao_virtual} onChange={e => setVf({ ...vf, ignicao_virtual: e.target.checked })} className="accent-sky-400 w-4 h-4 mt-0.5" />

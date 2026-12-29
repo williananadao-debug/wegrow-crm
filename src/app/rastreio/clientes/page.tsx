@@ -448,8 +448,8 @@ Depois de entrar, adicione o app à tela inicial do celular. Guarde esta senha.`
       )}
 
       {acessos && (
-        <div className="fixed inset-0 z-50 bg-black/70 flex items-start md:items-center justify-center p-4 overflow-y-auto" onClick={() => setAcessos(null)}>
-          <div className="bg-[#0F172A] border border-white/10 rounded-3xl p-6 w-full max-w-lg my-8" onClick={e => e.stopPropagation()}>
+        <div className="fixed inset-0 z-50 bg-black/70 flex items-start justify-center px-4 py-6 overflow-y-auto overscroll-contain" onClick={() => setAcessos(null)}>
+          <div className="bg-[#0F172A] border border-white/10 rounded-3xl p-6 w-full max-w-lg my-auto" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-3">
               <h2 className="text-lg font-black uppercase flex items-center gap-2"><Smartphone size={18} /> Acessos · {acessos.cliente.nome}</h2>
               <button onClick={() => setAcessos(null)} className="p-2 rounded-lg hover:bg-white/10"><X size={16} /></button>
@@ -570,8 +570,8 @@ Depois de entrar, adicione o app à tela inicial do celular. Guarde esta senha.`
       )}
 
       {modal && (
-        <div className="fixed inset-0 z-50 bg-black/70 flex items-start md:items-center justify-center p-4 overflow-y-auto" onClick={() => !salvando && setModal(null)}>
-          <div className="bg-[#0F172A] border border-white/10 rounded-3xl p-5 md:p-6 w-full max-w-2xl my-8" onClick={e => e.stopPropagation()}>
+        <div className="fixed inset-0 z-50 bg-black/70 flex items-start justify-center px-4 py-6 overflow-y-auto overscroll-contain" onClick={() => !salvando && setModal(null)}>
+          <div className="bg-[#0F172A] border border-white/10 rounded-3xl p-5 md:p-6 w-full max-w-2xl my-auto" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-lg font-black uppercase">
                 {modal.tipo === 'cliente' ? 'Editar cliente' : modal.tipo === 'veiculo' ? `Editar ${modal.veiculo.placa}` : clienteDoModal ? `Novo veículo · ${clienteDoModal.nome}` : 'Nova instalação'}

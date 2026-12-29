@@ -12,7 +12,7 @@ import {
 
 const CLIENTE_VAZIO = { tipo: 'PF' as 'PF' | 'PJ', nome: '', documento: '', telefone: '', email: '', endereco: '', cidade: '', mensalidade: '', dia_vencimento: '10', status: 'ativo', observacoes: '', relatorio_email: '', plano: '', valor_adesao: '' };
 const VEICULO_VAZIO = {
-  placa: '', descricao: '', tipo: 'carro', imei: '', modelo_rastreador: '', chip_numero: '', chip_operadora: '',
+  placa: '', descricao: '', tipo: 'carro', imei: '', modelo_rastreador: '', chip_numero: '', chip_operadora: '', alimentacao_pela_chave: false,
   tem_bloqueio: true, ignicao_virtual: false, instalado_em: new Date().toLocaleDateString('en-CA'), instalado_por: '', limite_velocidade: '', grupo: '', odometro: '', consumo: '', horarioAtivo: false, horarioDias: [1, 2, 3, 4, 5] as number[], horarioIni: '07:00', horarioFim: '19:00',
 };
 const TIPOS = [['carro', 'Carro'], ['moto', 'Moto'], ['caminhao', 'Caminhão'], ['van', 'Van/Utilitário'], ['maquina', 'Máquina'], ['outro', 'Outro']];
@@ -102,7 +102,7 @@ export default function RastreioClientesPage() {
   }
   function abrirVeiculo(v: Veiculo) {
     setVf({
-      placa: v.placa, descricao: v.descricao || '', tipo: v.tipo, imei: v.imei, modelo_rastreador: v.modelo_rastreador || '',
+      placa: v.placa, descricao: v.descricao || '', tipo: v.tipo, imei: v.imei, modelo_rastreador: v.modelo_rastreador || '', alimentacao_pela_chave: Boolean(v.alimentacao_pela_chave),
       chip_numero: v.chip_numero || '', chip_operadora: v.chip_operadora || '', tem_bloqueio: v.tem_bloqueio, ignicao_virtual: Boolean(v.ignicao_virtual),
       instalado_em: v.instalado_em || '', instalado_por: v.instalado_por || '', limite_velocidade: v.limite_velocidade ? String(v.limite_velocidade) : '', consumo: v.consumo_km_l ? String(v.consumo_km_l) : '', horarioAtivo: Boolean(v.horario_uso), horarioDias: v.horario_uso?.dias || [1, 2, 3, 4, 5], horarioIni: v.horario_uso?.inicio || '07:00', horarioFim: v.horario_uso?.fim || '19:00',
       grupo: v.grupo || '', odometro: v.odometro_km ? String(Math.round(Number(v.odometro_km))) : '',
@@ -136,7 +136,7 @@ export default function RastreioClientesPage() {
     return { odometro_base_km: km, odometro_base_em: new Date().toLocaleDateString('en-CA'), odometro_km: km };
   };
   const dadosVeiculo = () => ({
-    placa: mascaraPlaca(vf.placa), descricao: vf.descricao.trim() || null, tipo: vf.tipo, imei: vf.imei.replace(/\s/g, ''),
+    placa: mascaraPlaca(vf.placa), descricao: vf.descricao.trim() || null, tipo: vf.tipo, imei: vf.imei.replace(/\s/g, ''), alimentacao_pela_chave: vf.alimentacao_pela_chave,
     modelo_rastreador: vf.modelo_rastreador.trim() || null, chip_numero: vf.chip_numero.trim() || null, chip_operadora: vf.chip_operadora.trim() || null,
     tem_bloqueio: vf.tem_bloqueio, ignicao_virtual: vf.ignicao_virtual, instalado_em: vf.instalado_em || null, instalado_por: vf.instalado_por.trim() || null,
     limite_velocidade: Number(vf.limite_velocidade) || null, grupo: vf.grupo.trim().slice(0, 40) || null,
@@ -654,7 +654,7 @@ Depois de entrar, adicione o app à tela inicial do celular. Guarde esta senha.`
                   <div><label className={lbl}>Placa</label><input value={vf.placa} onChange={e => setVf({ ...vf, placa: mascaraPlaca(e.target.value) })} className={`${inp} uppercase tracking-wider font-black`} placeholder="ABC1D23" /></div>
                   <div>
                     <label className={lbl}>Tipo</label>
-                    <select value={vf.tipo} onChange={e => setVf({ ...vf, tipo: e.target.value })} className={inp}>
+                    <select value={vf.tipo} onChange={e => setVf({ ...vf, tipo: e.target.value, ...(modal?.tipo === 'instalacao' ? { alimentacao_pela_chave: e.target.value === 'moto' } : {}) })} className={inp}>
                       {TIPOS.map(([k, n]) => <option key={k} value={k} className="bg-[#0B1120]">{n}</option>)}
                     </select>
                   </div>
@@ -723,6 +723,10 @@ Depois de entrar, adicione o app à tela inicial do celular. Guarde esta senha.`
                   <label className={`col-span-2 flex items-center gap-2 text-sm text-slate-300 mt-5 ${planoVeiculo ? 'cursor-not-allowed' : 'cursor-pointer'}`}>
                     <input type="checkbox" checked={planoVeiculo ? planoVeiculo.bloqueio : vf.tem_bloqueio} disabled={!!planoVeiculo} onChange={e => setVf({ ...vf, tem_bloqueio: e.target.checked })} className="accent-sky-400 w-4 h-4 disabled:opacity-60" />
                     <span>Relé de bloqueio instalado{planoVeiculo && <span className="block text-[11px] text-slate-500">Definido pelo plano {planoVeiculo.nome}{planoVeiculo.bloqueio ? ' (com bloqueio)' : ' (sem bloqueio)'}. Para mudar, troque o plano do cliente.</span>}</span>
+                  </label>
+                  <label className="col-span-2 flex items-start gap-2 text-sm text-slate-300 cursor-pointer">
+                    <input type="checkbox" checked={vf.alimentacao_pela_chave} onChange={e => setVf({ ...vf, alimentacao_pela_chave: e.target.checked })} className="accent-sky-400 w-4 h-4 mt-0.5" />
+                    <span>Rastreador ligado pela chave (moto) <span className="block text-[11px] text-slate-500">Positivo junto com a chave e terra na lata: o rastreador só liga com a chave virada e guarda a última posição ao desligar. Não gera alerta de bateria cortada nem de rastreador sem sinal quando o veículo desliga.</span></span>
                   </label>
                   <label className="col-span-2 flex items-start gap-2 text-sm text-slate-300 cursor-pointer">
                     <input type="checkbox" checked={vf.ignicao_virtual} onChange={e => setVf({ ...vf, ignicao_virtual: e.target.checked })} className="accent-sky-400 w-4 h-4 mt-0.5" />

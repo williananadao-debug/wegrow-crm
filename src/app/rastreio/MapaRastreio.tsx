@@ -27,30 +27,32 @@ function ResumoPin({ v, buscarDia }: { v: Veiculo; buscarDia?: BuscarDia }) {
   }, [v.id, buscarDia]);
 
   const sit = SITUACAO_INFO[situacao(v)];
-  const odo = v.odometro_km != null ? Math.round(Number(v.odometro_km)).toLocaleString('pt-BR') : null;
+  // Hodômetro só aparece se foi informado (0 km = não cadastrado)
+  const odo = Number(v.odometro_km) > 0 ? Math.round(Number(v.odometro_km)).toLocaleString('pt-BR') : null;
+  // Janela compacta: cabe no mapa do celular (42% da tela) sem precisar arrastar.
   const item = (rot: string, val: string) => (
-    <div style={{ background: '#F1F5F9', borderRadius: 8, padding: '6px 8px' }}><div style={L_ROT}>{rot}</div><div style={L_VAL}>{val}</div></div>
+    <div style={{ background: '#F1F5F9', borderRadius: 8, padding: '4px 6px' }}><div style={{ ...L_ROT, fontSize: 9 }}>{rot}</div><div style={{ ...L_VAL, fontSize: 13 }}>{val}</div></div>
   );
   return (
     <div style={{ margin: '0 0 8px' }}>
-      <p style={{ margin: '0 0 6px', fontSize: 12, color: '#334155' }}>
+      <p style={{ margin: '0 0 4px', fontSize: 12, lineHeight: 1.35, color: '#334155' }}>
         <b style={{ color: sit.cor }}>●</b> {v.bloqueado ? 'BLOQUEADO · ' : ''}{sit.label} · {Math.round(Number(v.ultima_velocidade || 0))} km/h
         {v.ignicao != null ? ` · ignição ${v.ignicao ? 'ligada' : 'desligada'}` : ''}
-        {v.ultima_posicao_em ? <><br /><span style={{ color: '#64748B' }}>atualizado {haQuanto(v.ultima_posicao_em)}</span></> : null}
+        {v.ultima_posicao_em ? <span style={{ color: '#64748B' }}> · {haQuanto(v.ultima_posicao_em)}</span> : null}
       </p>
-      {v.endereco ? <p style={{ margin: '0 0 6px', fontSize: 12, color: '#334155' }}>{v.endereco}</p> : null}
+      {v.endereco ? <p style={{ margin: '0 0 4px', fontSize: 11, color: '#64748B', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={v.endereco}>{v.endereco}</p> : null}
       {buscarDia && (
         <>
-          <div style={{ ...L_ROT, margin: '8px 0 4px' }}>Hoje</div>
+          <div style={{ ...L_ROT, margin: '6px 0 3px' }}>Hoje</div>
           {dia === 'carregando' ? <p style={{ margin: 0, fontSize: 12, color: '#64748B' }}>Calculando o dia…</p>
             : dia === 'erro' || dia === null ? <p style={{ margin: 0, fontSize: 12, color: '#64748B' }}>Não deu para carregar o dia.</p>
             : (
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 4 }}>
-                {item('Rodou hoje', `${dia.km.toFixed(1)} km`)}
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 4 }}>
+                {item('Rodou', `${dia.km.toFixed(1)} km`)}
+                {item('Andando', fmtDuracao(dia.minutosMovimento))}
+                {item('Máxima', `${Math.round(dia.velMax)} km/h`)}
                 {item('Paradas', String(dia.paradas.length))}
-                {item('Em movimento', fmtDuracao(dia.minutosMovimento))}
                 {item('Parado', fmtDuracao(dia.minutosParado))}
-                {item('Vel. máxima', `${Math.round(dia.velMax)} km/h`)}
                 {item('Viagens', String(dia.viagens.length))}
               </div>
             )}
@@ -223,18 +225,18 @@ export default function MapaRastreio({
               {v.bloqueado ? 'BLOQUEADO · ' : ''}{SITUACAO_INFO[situacao(v)].label} · {Math.round(Number(v.ultima_velocidade || 0))} km/h
             </Tooltip>
             {/* Toque no pin: abrir o local no Google Maps, ver a rua (Street View) ou traçar rota até o veículo */}
-            <Popup offset={[0, -10]} minWidth={240} maxWidth={280}>
+            <Popup offset={[0, -10]} minWidth={240} maxWidth={280} autoPanPaddingTopLeft={[10, 50]} autoPanPaddingBottomRight={[10, 10]}>
               <div style={{ fontFamily: 'system-ui, sans-serif' }}>
-                <p style={{ margin: '0 0 6px', fontWeight: 900, fontSize: 15 }}>{v.placa}{v.descricao ? ` · ${v.descricao}` : ''}</p>
+                <p style={{ margin: '0 0 4px', fontWeight: 900, fontSize: 15 }}>{v.placa}{v.descricao ? ` · ${v.descricao}` : ''}</p>
                 <ResumoPin v={v} buscarDia={buscarDia} />
-                <div style={{ display: 'grid', gap: 6 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 4 }}>
                   {([
-                    ['Street View (ver a rua)', linkStreetView(v.ultima_lat!, v.ultima_lng!), '#0EA5E9'],
+                    ['Ver a rua', linkStreetView(v.ultima_lat!, v.ultima_lng!), '#0EA5E9'],
                     ['Como chegar', linkRota(v.ultima_lat!, v.ultima_lng!), '#22C55E'],
-                    ['Abrir no Google Maps', linkMapa(v.ultima_lat!, v.ultima_lng!), '#334155'],
+                    ['Google Maps', linkMapa(v.ultima_lat!, v.ultima_lng!), '#334155'],
                   ] as const).map(([rotulo, href, cor]) => (
                     <a key={rotulo} href={href} target="_blank" rel="noreferrer"
-                      style={{ display: 'block', textAlign: 'center', padding: '10px 12px', borderRadius: 10, background: cor, color: '#fff', fontWeight: 800, fontSize: 13, textDecoration: 'none' }}>
+                      style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', minHeight: 40, padding: '4px 6px', borderRadius: 10, background: cor, color: '#fff', fontWeight: 800, fontSize: 12, lineHeight: 1.15, textDecoration: 'none' }}>
                       {rotulo}
                     </a>
                   ))}

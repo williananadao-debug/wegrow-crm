@@ -147,7 +147,7 @@ export async function processarWebhookTraccar(db: SupabaseClient, corpoBruto: un
   if (!imei) return 'sem device.uniqueId';
 
   const { data: v } = await db.from('rastreio_veiculos')
-    .select('id, empresa_id, placa, limite_velocidade, ultima_velocidade, ultima_posicao_em, traccar_device_id, ignicao, ignicao_virtual, ultimo_movimento_em, carregando')
+    .select('id, empresa_id, placa, limite_velocidade, ultima_velocidade, ultima_posicao_em, traccar_device_id, ignicao, ignicao_virtual, ultimo_movimento_em, carregando, alimentacao_pela_chave')
     .eq('imei', imei).eq('status', 'ativo').maybeSingle();
   if (!v) return `imei ${imei} não cadastrado`;
 
@@ -221,7 +221,8 @@ export async function processarWebhookTraccar(db: SupabaseClient, corpoBruto: un
       // Violação: o rastreador perdeu a energia do veículo (fio cortado/desligado, aparelho
       // arrancado). Muitos GT06 não mandam o alarme powerCut (ou só com o alarme ligado por SMS),
       // então detectamos pela troca "carregando: sim → não" que vem no pacote de status.
-      if (attrs.charge === false && v.carregando === true) {
+      // Rastreador ligado pela chave (moto): perder a energia ao desligar é o normal, não violação.
+      if (attrs.charge === false && v.carregando === true && !v.alimentacao_pela_chave) {
         const { data: recente } = await db.from('rastreio_eventos').select('id').eq('veiculo_id', v.id).eq('tipo', 'alarme')
           .gte('ocorrido_em', new Date(Date.now() - 10 * 60_000).toISOString()).ilike('mensagem', '%energia%').limit(1).maybeSingle();
         if (!recente) {
@@ -261,6 +262,12 @@ export async function processarWebhookTraccar(db: SupabaseClient, corpoBruto: un
     if (ultIgn?.ocorrido_em && quandoEv - Date.parse(ultIgn.ocorrido_em) < IGNICAO_ANTIREPIQUE_S * 1000) {
       return `${v.placa}: ${[...feito, 'ignição oscilando ignorada'].join(', ')}`;
     }
+  }
+  // Rastreador ligado pela chave (moto): desligar o veículo corta a energia e o sinal do aparelho;
+  // isso não vira alerta de bateria cortada / rastreador desligado / sem sinal.
+  if (v.alimentacao_pela_chave && (ev?.type === 'deviceOffline' || ev?.type === 'deviceOnline'
+    || (ev?.type === 'alarm' && ['powerCut', 'powerOff', 'lowBattery'].includes(String(ev.attributes?.alarm || ''))))) {
+    return `${v.placa}: ${[...feito, 'aviso de energia ignorado (ligado pela chave)'].join(', ')}`;
   }
   if (ev?.type && TEXTO_EVENTO[ev.type]) {
     const r = TEXTO_EVENTO[ev.type](v.placa, ev.attributes || {});

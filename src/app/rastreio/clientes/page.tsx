@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState, useCallback } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Loader2, Plus, Search, Users, Car, Pencil, X, Lock, Phone, Smartphone, Trash2, Copy, Check, MessageCircle, Mail, UserPlus, ShieldOff } from 'lucide-react';
+import { ArrowLeft, Loader2, Plus, Search, Users, Car, Pencil, X, Lock, Phone, Smartphone, Trash2, Copy, Check, MessageCircle, Mail, ShieldOff } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import BotaoLerCodigo from '@/components/BotaoLerCodigo';
 import { normalizarPlanos, fmtReal, faixaAdesao, type Plano } from '@/lib/rastreioPlanos';
@@ -411,7 +411,7 @@ Depois de entrar, adicione o app à tela inicial do celular. Guarde esta senha.`
                   <button onClick={() => abrirEscolhaAcesso(c)} disabled={gerandoAcesso === c.id || c.status === 'cancelado'} className="px-3 py-2 rounded-lg bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20 text-[10px] font-black uppercase inline-flex items-center gap-1 disabled:opacity-40" title="Login e senha do cliente no app (WhatsApp ou e-mail)">
                     {gerandoAcesso === c.id ? <Loader2 size={12} className="animate-spin" /> : <Smartphone size={12} />} Acesso ao app
                   </button>
-                  <button onClick={() => abrirAcessos(c)} className="p-2 rounded-lg bg-white/5 hover:bg-white/10" title="Celulares com acesso e acessos extras (motorista, gestor)"><UserPlus size={13} /></button>
+                  <button onClick={() => abrirAcessos(c)} className="px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-[10px] font-black uppercase text-slate-200 inline-flex items-center gap-1" title="Celulares logados, notificações (testar) e acessos extras (motorista, gestor)"><Smartphone size={12} /> Celulares</button>
                   <button onClick={() => abrirCliente(c)} className="p-2 rounded-lg bg-white/5 hover:bg-white/10" title="Editar cliente"><Pencil size={13} /></button>
                   <button onClick={() => abrirInstalacao(c.id)} className="px-3 py-2 rounded-lg bg-sky-400/10 text-sky-300 hover:bg-sky-400/20 text-[10px] font-black uppercase inline-flex items-center gap-1"><Plus size={12} /> Veículo</button>
                 </div>

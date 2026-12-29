@@ -38,24 +38,44 @@ export default function AssinaturaTela({ titulo, resumo, declaracao, onAssinar, 
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState('');
 
-  // Canvas na resolução real da tela (senão o traço fica serrilhado no celular)
+  // Canvas na resolução real da tela (senão o traço fica serrilhado no celular). Ao girar o
+  // celular (deitar a tela) a área muda de tamanho: refaz a resolução e reaproveita o que já foi
+  // assinado, esticado para o tamanho novo — senão o traço sai em outro lugar do toque.
+  const estilo = (ctx: CanvasRenderingContext2D) => {
+    const dpr = window.devicePixelRatio || 1;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.lineWidth = 2.4 * dpr; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#0B1120';
+  };
   useEffect(() => {
     const c = canvas.current; if (!c) return;
-    const r = c.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
-    c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr);
-    const ctx = c.getContext('2d')!;
-    ctx.scale(dpr, dpr); ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#0B1120';
+    const ajustar = () => {
+      const r = c.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+      const w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
+      if (!w || !h || (w === c.width && h === c.height)) return;
+      let copia: HTMLCanvasElement | null = null;
+      if (c.width && c.height) { copia = document.createElement('canvas'); copia.width = c.width; copia.height = c.height; copia.getContext('2d')!.drawImage(c, 0, 0); }
+      c.width = w; c.height = h;
+      const ctx = c.getContext('2d')!;
+      if (copia) ctx.drawImage(copia, 0, 0, w, h);
+      estilo(ctx);
+      desenhando.current = false;
+    };
+    ajustar();
+    const ro = new ResizeObserver(ajustar); ro.observe(c);
+    window.addEventListener('orientationchange', ajustar);
+    return () => { ro.disconnect(); window.removeEventListener('orientationchange', ajustar); };
   }, []);
 
+  // Posição do dedo em pixels do canvas (vale em pé ou deitado, com ou sem zoom)
   const ponto = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    return { x: e.clientX - r.left, y: e.clientY - r.top };
+    const c = e.currentTarget, r = c.getBoundingClientRect();
+    return { x: (e.clientX - r.left) * (c.width / (r.width || 1)), y: (e.clientY - r.top) * (c.height / (r.height || 1)) };
   };
   const inicio = (e: React.PointerEvent<HTMLCanvasElement>) => {
     e.currentTarget.setPointerCapture(e.pointerId);
     desenhando.current = true;
-    const ctx = e.currentTarget.getContext('2d')!; const p = ponto(e);
-    ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + 0.1, p.y + 0.1); ctx.stroke();
+    const ctx = e.currentTarget.getContext('2d')!; estilo(ctx); const p = ponto(e);
+    ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + 0.5, p.y + 0.5); ctx.stroke();
   };
   const move = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (!desenhando.current) return;
@@ -111,7 +131,7 @@ export default function AssinaturaTela({ titulo, resumo, declaracao, onAssinar, 
             <button type="button" onClick={limpar} className="text-xs text-slate-400 inline-flex items-center gap-1 hover:text-white"><Eraser size={13} /> Limpar</button>
           </div>
           <canvas ref={canvas} onPointerDown={inicio} onPointerMove={move} onPointerUp={fim} onPointerCancel={fim} onPointerLeave={fim}
-            className="w-full h-44 rounded-xl bg-white touch-none cursor-crosshair" aria-label="Área para assinar" />
+            className="w-full h-44 landscape:max-md:h-36 rounded-xl bg-white touch-none cursor-crosshair select-none" aria-label="Área para assinar" />
         </div>
         <label className="flex items-start gap-2 text-sm text-slate-300 cursor-pointer">
           <input type="checkbox" checked={aceite} onChange={e => setAceite(e.target.checked)} className="mt-1 w-4 h-4 accent-sky-400" />

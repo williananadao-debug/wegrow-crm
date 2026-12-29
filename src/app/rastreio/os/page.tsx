@@ -27,7 +27,9 @@ const CHECKLIST: Record<string, string[]> = {
   troca: ['Aparelho antigo retirado', 'Aparelho novo instalado', 'IMEI novo atualizado no cadastro', 'Posição chegou no sistema'],
   vistoria: ['Rastreador no lugar', 'Sem sinais de violação', 'Comunicação ok'],
 };
-const BUCKET = 'contratos-assinados';
+// Fotos e assinatura da OS: bucket privado "contratos", pasta da empresa (a regra de segurança
+// do bucket só aceita arquivos dentro de <empresa_id>/...).
+const BUCKET = 'contratos';
 
 // Ordens de serviço do instalador: agenda do técnico, checklist e fotos da instalação/manutenção.
 export default function OSPage() {
@@ -78,11 +80,12 @@ export default function OSPage() {
 
   const enviarFotos = async (files: File[]) => {
     if (!form?.id || !files.length) { setErro('Salve a OS antes de anexar fotos.'); return; }
+    if (!empresaId) { setErro('Não achei a empresa do seu usuário. Entre de novo.'); return; }
     setEnviando(true);
     try {
       const novas: Foto[] = [];
       for (const f of files) {
-        const path = `rastreio-os/${form.id}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${f.name.split('.').pop() || 'jpg'}`;
+        const path = `${empresaId}/rastreio-os/${form.id}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${f.name.split('.').pop() || 'jpg'}`;
         const { error } = await supabase.storage.from(BUCKET).upload(path, f, { contentType: f.type || 'image/jpeg' });
         if (error) throw error;
         novas.push({ nome: f.name, path });
@@ -108,7 +111,8 @@ export default function OSPage() {
   };
   const salvarAssinatura = async (a: AssinaturaColetada) => {
     if (!form?.id) throw new Error('Salve a OS antes de assinar.');
-    const path = `rastreio-os/${form.id}/assinatura-${Date.now()}.png`;
+    if (!empresaId) throw new Error('Não achei a empresa do seu usuário. Entre de novo.');
+    const path = `${empresaId}/rastreio-os/${form.id}/assinatura-${Date.now()}.png`;
     const { error: e1 } = await supabase.storage.from(BUCKET).upload(path, a.png, { contentType: 'image/png' });
     if (e1) throw e1;
     const base = JSON.stringify({ os: form.id, resumo: resumoOS(form), fotos: (form.fotos || []).map(f => f.path), nome: a.nome, documento: a.documento, em: a.em, lat: a.lat, lng: a.lng });

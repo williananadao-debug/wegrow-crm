@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { ArrowLeft, Loader2, Plus, Search, Users, Car, Pencil, X, Lock, Phone, Smartphone, Trash2, Copy, Check, MessageCircle, Mail, ShieldOff } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import BotaoLerCodigo from '@/components/BotaoLerCodigo';
+import FotosInstalacao, { salvarFotosVeiculo, type FotoVeiculo } from './FotosInstalacao';
 import { normalizarPlanos, fmtReal, faixaAdesao, type Plano } from '@/lib/rastreioPlanos';
 import {
   useRastreioAccess, COLUNAS_VEICULO, situacao, SITUACAO_INFO, fmtMoeda, mascaraPlaca, mascaraDocumento, apiRastreio,
@@ -33,6 +34,10 @@ export default function RastreioClientesPage() {
   const [modal, setModal] = useState<Modal | null>(null);
   const [cf, setCf] = useState(CLIENTE_VAZIO);
   const [vf, setVf] = useState(VEICULO_VAZIO);
+  // Fotos da instalação: as que já estão salvas, as novas (vão no Salvar) e as tiradas da lista
+  const [fotosFicam, setFotosFicam] = useState<FotoVeiculo[]>([]);
+  const [fotosNovas, setFotosNovas] = useState<File[]>([]);
+  const [fotosRemovidas, setFotosRemovidas] = useState<FotoVeiculo[]>([]);
   // Estoque: rastreadores e chips livres para puxar no cadastro do veículo
   type ItemEstoque = { id: number; tipo: string; modelo: string | null; imei: string | null; chip_numero: string | null; chip_operadora: string | null; iccid: string | null };
   const [estoque, setEstoque] = useState<ItemEstoque[]>([]);
@@ -97,6 +102,7 @@ export default function RastreioClientesPage() {
 
   function abrirInstalacao(clienteId: string | null) {
     setCf(CLIENTE_VAZIO); setVf(VEICULO_VAZIO); setErro(''); setChipEstoqueId(null);
+    setFotosFicam([]); setFotosNovas([]); setFotosRemovidas([]);
     void carregarEstoque();
     setModal({ tipo: 'instalacao', clienteId });
   }
@@ -108,6 +114,7 @@ export default function RastreioClientesPage() {
       grupo: v.grupo || '', odometro: v.odometro_km ? String(Math.round(Number(v.odometro_km))) : '',
     });
     setErro(''); setChipEstoqueId(null);
+    setFotosFicam(Array.isArray(v.fotos) ? v.fotos : []); setFotosNovas([]); setFotosRemovidas([]);
     void carregarEstoque();
     setModal({ tipo: 'veiculo', veiculo: v });
   }
@@ -190,10 +197,16 @@ export default function RastreioClientesPage() {
           if (error) throw error;
           veiculoId = data.id;
         }
+        // Fotos da instalação (só manda se algo mudou). Falha aqui não desfaz o cadastro do veículo.
+        let avisoFotos = '';
+        if (fotosNovas.length || fotosRemovidas.length) {
+          try { await salvarFotosVeiculo(empresaId, veiculoId, fotosFicam, fotosNovas, fotosRemovidas); }
+          catch (e) { avisoFotos = ` Atenção: ${(e as Error).message}`; }
+        }
         await baixarDoEstoque(veiculoId).catch(() => null);
         // Cadastra/atualiza o IMEI no servidor de rastreio (não bloqueia o salvamento se falhar).
         const r = await apiRastreio('dispositivo', { veiculoId }).catch(e => ({ mensagem: (e as Error).message }));
-        setAviso(r?.mensagem ? `Veículo salvo. ${r.mensagem}` : 'Veículo salvo e vinculado ao servidor de rastreio.');
+        setAviso((r?.mensagem ? `Veículo salvo. ${r.mensagem}` : 'Veículo salvo e vinculado ao servidor de rastreio.') + avisoFotos);
       }
       setModal(null);
       carregar();
@@ -740,6 +753,8 @@ Depois de entrar, adicione o app à tela inicial do celular. Guarde esta senha.`
                     <input type="checkbox" checked={vf.ignicao_virtual} onChange={e => setVf({ ...vf, ignicao_virtual: e.target.checked })} className="accent-sky-400 w-4 h-4 mt-0.5" />
                     <span>Ignição virtual <span className="block text-[11px] text-slate-500">Para carro de partida por botão (sem chave) ou sem o fio de pós-chave ligado: considera ligado quando anda e desligado após 4 min parado. Ajuste o intervalo do aparelho para 30 s nos dois estados.</span></span>
                   </label>
+                  <FotosInstalacao ficam={fotosFicam} novas={fotosNovas} onFicam={setFotosFicam} onNovas={setFotosNovas}
+                    onRemover={f => setFotosRemovidas(r => [...r, f])} />
                 </div>
               </section>
             )}

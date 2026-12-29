@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { Loader2, Navigation, Bell, BellRing, Route, Lock, Unlock, Share2, LogOut, KeyRound, Gauge, Power, AlertTriangle, X, MapPin, Satellite, Signal, Battery, BatteryCharging, Shield, Wallet, Siren, Settings, User, Eye, EyeOff, Link2, Sun, Moon, Smartphone, Volume2, VolumeX } from 'lucide-react';
+import { Loader2, Navigation, Bell, BellRing, Route, Lock, Unlock, Share2, LogOut, KeyRound, Gauge, Power, AlertTriangle, X, MapPin, Satellite, Signal, Battery, BatteryCharging, Shield, Wallet, Siren, Settings, User, Eye, EyeOff, Link2, Sun, Moon, Smartphone, Volume2, VolumeX, RefreshCw } from 'lucide-react';
 import { categoriaAlerta, chaveSom } from '@/lib/rastreioAlertas';
 import { useSirene } from './sirene';
 import { useTema, type Tema } from './tema';
@@ -105,6 +105,15 @@ export default function MeuRastreioPage() {
       try { localStorage.setItem('rastreio_empresa', JSON.stringify({ nome: j.empresa?.nome, logo: j.empresa?.logo, cor: j.empresa?.cor })); } catch { /* sem storage */ }
     }
   }, []);
+
+  // Botão de atualizar (topo): busca tudo de novo na hora; o mapa, o endereço e o trajeto acompanham.
+  const [atualizando, setAtualizando] = useState(false);
+  const atualizar = async () => {
+    if (atualizando) return;
+    setAtualizando(true);
+    await Promise.all([carregar(), new Promise(r => setTimeout(r, 600))]);
+    setAtualizando(false);
+  };
 
   useEffect(() => {
     void Promise.resolve().then(carregar);
@@ -338,6 +347,7 @@ export default function MeuRastreioPage() {
           </div>
         </div>
         <div className="flex gap-1">
+          <button onClick={atualizar} disabled={atualizando} aria-label="Atualizar" title="Atualizar" className="w-11 h-11 rounded-xl bg-white/5 flex items-center justify-center text-slate-300"><RefreshCw size={18} className={atualizando ? 'animate-spin' : ''} /></button>
           <button onClick={abrirPrefs} aria-label="Notificações" className="w-11 h-11 rounded-xl bg-white/5 flex items-center justify-center text-slate-300"><BellRing size={18} /></button>
           {dados.cliente.titular !== false && <button onClick={() => { setModal('pin'); setPin(''); setPinNovo(''); setMsg(null); }} aria-label="Meu PIN de bloqueio" className="w-11 h-11 rounded-xl bg-white/5 flex items-center justify-center text-slate-300"><KeyRound size={18} /></button>}
           <button onClick={sair} aria-label="Sair" className="w-11 h-11 rounded-xl bg-white/5 flex items-center justify-center text-slate-300"><LogOut size={18} /></button>

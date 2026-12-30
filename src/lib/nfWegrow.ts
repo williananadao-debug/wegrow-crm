@@ -83,7 +83,8 @@ type Resultado = { ok: true; nota: any; notas?: any[]; jaExistia?: boolean; avis
 
 // Quem recebe a nota. Normalmente o próprio cliente; com nf_por_emissora (ex.: Demais FM) é
 // cada emissora de Unidades, com a razão social e o CNPJ dela e o valor mensal dividido.
-type Tomador = { unidadeId: string | null; nome: string; cnpj: string; valorCheio: number; emissora?: string; paymentId?: string | null };
+// adicional: contratos eletrônicos (ver adicionalContratos) — fica fora do split do parceiro e entra cheio na nota da WeGrow
+type Tomador = { unidadeId: string | null; nome: string; cnpj: string; valorCheio: number; emissora?: string; paymentId?: string | null; adicional?: number; textoAdicional?: string };
 
 // Cliente do Asaas pelo CNPJ (cria se não existir)
 async function clienteAsaasPorCnpj(cnpj: string, nome: string, email: string | null) {
@@ -123,8 +124,8 @@ async function separarCobrancaPorEmissora(db: SupabaseClient, empresaId: string,
     if (existente) { t.paymentId = existente.id; continue; }
     const { split } = await montarSplit(db, parceiroId, t.valorCheio);
     const pg = await asaasWegrow('POST', '/payments', {
-      customer, billingType: 'PIX', value: t.valorCheio, dueDate: vencimento,
-      description: `Mensalidade WeGrow ${competenciaLegivel(competencia)} — ${t.emissora || t.nome}`,
+      customer, billingType: 'PIX', value: Math.round((t.valorCheio + (t.adicional || 0)) * 100) / 100, dueDate: vencimento,
+      description: `Mensalidade WeGrow ${competenciaLegivel(competencia)} — ${t.emissora || t.nome}${t.textoAdicional ? ` · ${t.textoAdicional}` : ''}`,
       externalReference: empresaId,
       fine: { value: Number(config.multa_pct) || 0 }, interest: { value: Number(config.juros_mes_pct) || 0 },
       ...(split.length ? { split } : {}),
@@ -190,6 +191,15 @@ export async function emitirNfWegrow(db: SupabaseClient, p: {
     tomadores = [{ unidadeId: null, nome: billing?.razao_social || empresa?.nome, cnpj: String(billing?.cnpj || '').replace(/\D/g, ''), valorCheio: valorMensal }];
   }
 
+  // Adicional por contrato assinado lançado para esta competência: entra na última nota
+  const { adicionalDaCompetencia, textoAdicional } = await import('@/lib/adicionalContratos');
+  const adic = await adicionalDaCompetencia(db, p.empresaId, competencia);
+  if (adic) {
+    const ult = tomadores[tomadores.length - 1];
+    ult.adicional = Number(adic.valor_total);
+    ult.textoAdicional = textoAdicional(adic);
+  }
+
   // Modelo fiscal com parceiro (aprovado em 03/11/2026): cada empresa emite a nota da sua parte
   // direto para a rádio. A WeGrow fatura só a licença (100% − comissão do parceiro); o parceiro
   // fatura os serviços dele (implantação, treinamento, suporte). O Asaas divide o pagamento.
@@ -225,7 +235,8 @@ export async function emitirNfWegrow(db: SupabaseClient, p: {
   let todasJaExistiam = true;
   for (const t of tomadores) {
     const obs = separada ? await obsDoPagamento(t.paymentId) : obsPix;
-    const r = await emitirParaTomador(db, config, p, competencia, t, Math.round(t.valorCheio * pctWegrow) / 100, [obsParceiro, obs].filter(Boolean).join(' '), email, tomadores.length > 1 || !!billing?.nf_por_emissora);
+    const valorNota = Math.round(t.valorCheio * pctWegrow) / 100 + (t.adicional || 0);
+    const r = await emitirParaTomador(db, config, p, competencia, t, Math.round(valorNota * 100) / 100, [obsParceiro, obs].filter(Boolean).join(' '), email, tomadores.length > 1 || !!billing?.nf_por_emissora);
     if (r.ok) { notas.push(r.nota); if (!r.jaExistia) todasJaExistiam = false; }
     else erros.push(t.emissora ? `${t.emissora}: ${r.erro}` : r.erro);
   }
@@ -270,7 +281,7 @@ async function emitirParaTomador(db: SupabaseClient, config: ConfigNf, p: { empr
 
     const invoice = await asaasWegrow('POST', '/invoices', {
       ...(paymentId ? { payment: paymentId } : { customer: customerId }),
-      serviceDescription: preencherDescricao(config.descricao, competencia, t.nome) + (porEmissora ? `\nEmissora: ${t.emissora}` : ''),
+      serviceDescription: preencherDescricao(config.descricao, competencia, t.nome) + (porEmissora ? `\nEmissora: ${t.emissora}` : '') + (t.textoAdicional ? `\n${t.textoAdicional}` : ''),
       observations: [config.observacoes, obsParceiro].filter(Boolean).join(' '),
       externalReference: `${p.empresaId}:${competencia}${porEmissora ? `:${t.unidadeId}` : ''}`,
       value: valor,

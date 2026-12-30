@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/acessoEmpresa';
 import { STATUS_ASAAS_PAGOS } from '@/lib/asaas';
+import { lancarAdicionaisMes } from '@/lib/adicionalContratos';
 import { asaasWegrow, carregarConfigNf, ehUltimoDiaDoMesBR, emitirFechamentoMes, emitirNfWegrow, sincronizarPendentesNfWegrow } from '@/lib/nfWegrow';
 
 export const dynamic = 'force-dynamic';
@@ -8,17 +9,25 @@ export const maxDuration = 60;
 
 // Rede de segurança diária da NFS-e da WeGrow, pro caso do webhook não chegar:
 // 1) puxa do Asaas o andamento das notas em processamento (e manda o e-mail das autorizadas);
-// 2) cobrança Asaas da mensalidade que já foi paga e ainda não tem nota → emite.
+// 2) último dia do mês: adicional por contrato assinado e notas da competência seguinte;
+// 3) cobrança Asaas da mensalidade que já foi paga e ainda não tem nota → emite.
 export async function GET(request: Request) {
   if (request.headers.get('authorization') !== `Bearer ${process.env.CRON_SECRET}`) {
     return NextResponse.json({ erro: 'Não autorizado.' }, { status: 401 });
   }
   const db = supabaseAdmin();
-  const resultado = { sincronizadas: 0, emitidas: 0, erros: [] as string[], fechamento: null as any };
+  const resultado = { sincronizadas: 0, emitidas: 0, erros: [] as string[], fechamento: null as any, adicionais: null as any };
 
   resultado.sincronizadas = await sincronizarPendentesNfWegrow(db);
 
   const config = await carregarConfigNf(db);
+
+  // Último dia do mês: soma R$ X por contrato assinado na mensalidade seguinte (antes das notas,
+  // que já saem com o valor somado). Roda mesmo com a emissão de notas desligada.
+  if (process.env.ASAAS_API_KEY && ehUltimoDiaDoMesBR()) {
+    try { resultado.adicionais = await lancarAdicionaisMes(db); }
+    catch (err: any) { resultado.erros.push(`adicionais: ${err.message}`); }
+  }
 
   // Modo "fim do mês": no último dia (horário de Brasília) emite as notas da competência seguinte.
   // As notas nascem SCHEDULED; o e-mail com notas + Pix sai quando o Asaas autoriza (webhook ou

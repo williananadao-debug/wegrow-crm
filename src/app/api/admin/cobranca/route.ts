@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { registrarAuditoria } from '@/lib/auditoria';
 import { supabaseAdmin } from '@/lib/acessoEmpresa';
 import { asaasWegrow, emailsAsaas } from '@/lib/nfWegrow';
+import { lancarAdicionalEmpresa, previaAdicional } from '@/lib/adicionalContratos';
 import { cancelarAssinatura, carregarConfigCobranca, salvarAssinatura, sincronizarAssinatura, hojeBR, STATUS_PAGOS } from '@/lib/cobrancaWegrow';
 
 export const dynamic = 'force-dynamic';
@@ -26,8 +27,11 @@ export async function GET(request: Request) {
   const empresaId = new URL(request.url).searchParams.get('empresa_id');
 
   if (empresaId) {
-    const { data: pagamentos } = await db.from('wegrow_pagamentos').select('*').eq('empresa_id', empresaId).order('vencimento', { ascending: false }).limit(24);
-    return NextResponse.json({ pagamentos: pagamentos || [] });
+    const [{ data: pagamentos }, adicional] = await Promise.all([
+      db.from('wegrow_pagamentos').select('*').eq('empresa_id', empresaId).order('vencimento', { ascending: false }).limit(24),
+      previaAdicional(db, empresaId).catch(() => null),
+    ]);
+    return NextResponse.json({ pagamentos: pagamentos || [], adicional });
   }
 
   const desde = new Date(Date.parse(hojeBR()) - 120 * 86400_000).toISOString().substring(0, 10);
@@ -92,6 +96,14 @@ export async function POST(request: Request) {
     if (acao === 'sincronizar') {
       const pagamentos = await sincronizarAssinatura(db, empresa_id);
       return NextResponse.json({ ok: true, pagamentos });
+    }
+    if (acao === 'adicional_lancar') {
+      // Refaz/aplica na mão o adicional por contrato de uma competência (padrão: a seguinte)
+      const comp = /^\d{4}-\d{2}$/.test(body.competencia || '') ? body.competencia : undefined;
+      const r = await lancarAdicionalEmpresa(db, empresa_id, comp);
+      await registrarAuditoria(db, { ator: admin.email, acao: 'cobranca.adicional_contratos', empresaId: empresa_id, detalhe: { competencia: comp || null, ok: r.ok } });
+      if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: 422 });
+      return NextResponse.json(r);
     }
     if (acao === 'liberar_acesso') {
       await db.from('empresas').update({ bloqueio_cobranca_em: null }).eq('id', empresa_id);

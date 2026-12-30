@@ -4,7 +4,7 @@ import { SupabaseClient } from '@supabase/supabase-js';
 
 export type AcaoAuditoria =
   | 'suporte.entrar_como' | 'senha.gerar' | 'empresa.criar' | 'empresa.alterar'
-  | 'cobranca.assinatura' | 'cobranca.cancelar_assinatura' | 'cobranca.liberar_acesso' | 'cobranca.regras'
+  | 'cobranca.assinatura' | 'cobranca.cancelar_assinatura' | 'cobranca.liberar_acesso' | 'cobranca.regras' | 'cobranca.adicional_contratos'
   | 'parceiro.alterar' | 'parceiro.logo_marca' | 'parceiro.usuarios';
 
 export async function registrarAuditoria(db: SupabaseClient, r: {

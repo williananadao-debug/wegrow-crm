@@ -123,6 +123,11 @@ export async function salvarAssinatura(db: SupabaseClient, empresaId: string, p:
     ...(vencimento ? { proximo_vencimento: vencimento } : {}),
   }).eq('empresa_id', empresaId);
 
+  // Mexer na assinatura volta as mensalidades em aberto ao valor dela: recoloca o adicional por contrato
+  if (billing?.asaas_subscription_id && Number(billing?.preco_por_contrato || 0) > 0) {
+    const { reaplicarAdicionais } = await import('@/lib/adicionalContratos');
+    await reaplicarAdicionais(db, empresaId);
+  }
   const pagamentos = await sincronizarAssinatura(db, empresaId);
   return { assinatura, pagamentos, splitParceiro: parceiro ? { nome: parceiro.nome, ativo: split.length > 0, semCarteira: !parceiro.asaas_wallet_id } : null };
 }

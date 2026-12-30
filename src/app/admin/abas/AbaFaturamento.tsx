@@ -25,7 +25,10 @@ export default function AbaFaturamento({ empresa, token, onAtualizado }: AbaProp
     observacao: empresa.billing?.observacao ?? '',
     nf_por_emissora: !!empresa.billing?.nf_por_emissora,
     cobranca_por_emissora: !!empresa.billing?.cobranca_por_emissora,
+    cobra_contrato: Number((empresa.billing as any)?.preco_por_contrato || 0) > 0,
+    preco_por_contrato: Number((empresa.billing as any)?.preco_por_contrato || 0) > 0 ? Number((empresa.billing as any).preco_por_contrato).toFixed(2).replace('.', ',') : '1,50',
   });
+  const [adicional, setAdicional] = useState<{ preco: number; quantidade: number; valor: number; desde: string; competencia: string; historico: any[] } | null>(null);
   const [saving, setSaving] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [salvandoChurn, setSalvandoChurn] = useState(false);
@@ -54,9 +57,22 @@ export default function AbaFaturamento({ empresa, token, onAtualizado }: AbaProp
       observacao: empresa.billing?.observacao ?? '',
       nf_por_emissora: !!empresa.billing?.nf_por_emissora,
       cobranca_por_emissora: !!empresa.billing?.cobranca_por_emissora,
+      cobra_contrato: Number((empresa.billing as any)?.preco_por_contrato || 0) > 0,
+    preco_por_contrato: Number((empresa.billing as any)?.preco_por_contrato || 0) > 0 ? Number((empresa.billing as any).preco_por_contrato).toFixed(2).replace('.', ',') : '1,50',
     });
     setErro(null);
   }, [empresa.id]);
+
+  // Prévia do adicional por contrato assinado (conta desde o último fechamento)
+  const precoSalvo = (empresa.billing as any)?.preco_por_contrato;
+  useEffect(() => {
+    let vivo = true;
+    fetch(`/api/admin/cobranca?empresa_id=${empresa.id}`, { headers: headersAuth(token) })
+      .then(r => r.ok ? r.json() : null)
+      .then(j => { if (vivo) setAdicional(j?.adicional || null); })
+      .catch(() => { if (vivo) setAdicional(null); });
+    return () => { vivo = false; };
+  }, [empresa.id, token, precoSalvo]);
 
   const salvar = async () => {
     setSaving(true); setErro(null);
@@ -69,6 +85,8 @@ export default function AbaFaturamento({ empresa, token, onAtualizado }: AbaProp
       // Vários e-mails: separados por vírgula (todos recebem a nota e a cobrança)
       email_financeiro: form.email_financeiro.toLowerCase().split(/[,;\s]+/).map(e => e.trim()).filter(Boolean).join(', ') || null,
       observacao: form.observacao || null,
+      // Adicional por contrato assinado (custo do DocuSeal); só envia quando usado (coluna da migration 20261230120000)
+      ...(form.cobra_contrato || (empresa.billing as any)?.preco_por_contrato ? { preco_por_contrato: form.cobra_contrato ? Math.max(0, parseFloat(form.preco_por_contrato.replace(',', '.')) || 0) : 0 } : {}),
       // Só envia quando ligado: antes da migration 20261103140000 a coluna não existe
       ...(form.nf_por_emissora || empresa.billing?.nf_por_emissora ? { nf_por_emissora: form.nf_por_emissora } : {}),
       ...(form.cobranca_por_emissora || empresa.billing?.cobranca_por_emissora ? { cobranca_por_emissora: form.cobranca_por_emissora && form.nf_por_emissora } : {}),
@@ -267,6 +285,35 @@ export default function AbaFaturamento({ empresa, token, onAtualizado }: AbaProp
           </span>
         </label>
       )}
+      <div className="bg-white/[0.03] border border-white/10 rounded-lg px-3 py-2.5 space-y-2">
+        <label className="flex items-start gap-2.5 cursor-pointer">
+          <input type="checkbox" checked={form.cobra_contrato}
+            onChange={e => setForm(f => ({ ...f, cobra_contrato: e.target.checked, preco_por_contrato: f.preco_por_contrato || '1,50' }))} className="mt-0.5 accent-[#22C55E]" />
+          <span>
+            <span className="text-sm text-white font-medium block">Cobrar por contrato assinado</span>
+            <span className="text-[11px] text-slate-500">No último dia do mês o sistema conta os contratos eletrônicos que o cliente assinou e soma o valor por contrato na mensalidade seguinte e na nota fiscal. Clique em Salvar depois de ligar ou desligar.</span>
+          </span>
+        </label>
+        {form.cobra_contrato && (
+          <div className="flex items-center gap-2 ml-6">
+            <span className="text-xs text-slate-400">R$</span>
+            <input type="text" inputMode="decimal" value={form.preco_por_contrato} onChange={e => setForm(f => ({ ...f, preco_por_contrato: e.target.value }))} className="w-24 bg-white/5 border border-white/10 rounded-lg px-3 py-1.5 text-white text-sm font-medium outline-none focus:border-[#22C55E] transition-colors"/>
+            <span className="text-xs text-slate-400">por contrato</span>
+          </div>
+        )}
+        {adicional && adicional.preco > 0 && (
+          <div className="text-[11px] text-slate-300">
+            <p>Desde {fmtData(adicional.desde.substring(0, 10))}: <strong className="text-white">{adicional.quantidade}</strong> contrato{adicional.quantidade === 1 ? '' : 's'} assinado{adicional.quantidade === 1 ? '' : 's'} → <strong className="text-[#22C55E]">+ {adicional.valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</strong> na mensalidade de {adicional.competencia.split('-').reverse().join('/')} (fecha no último dia do mês).</p>
+            {adicional.historico.length > 0 && (
+              <ul className="mt-1 text-slate-500 space-y-0.5">
+                {adicional.historico.slice(0, 6).map((h: any) => (
+                  <li key={h.competencia}>{h.competencia.split('-').reverse().join('/')}: {h.quantidade} × {Number(h.valor_unitario).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} = {Number(h.valor_total).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} · {h.status === 'aplicado' ? 'somado na cobrança' : h.status === 'erro' ? `erro: ${h.erro}` : h.status === 'sem_contratos' ? 'nenhum contrato' : h.status}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+      </div>
       <div>
         <label className="text-xs font-medium text-slate-400 ml-1 mb-1 block">Observação</label>
         <textarea value={form.observacao} onChange={e => setForm(f => ({ ...f, observacao: e.target.value }))} rows={2} placeholder="Notas internas..." className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white text-sm font-medium outline-none focus:border-[#22C55E] transition-colors resize-none placeholder:text-slate-600"/>

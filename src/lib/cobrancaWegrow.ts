@@ -11,6 +11,7 @@
 // mensalidade (fixedValue); 'liquido' = % do valor depois da tarifa do Asaas (percentualValue).
 import { SupabaseClient } from '@supabase/supabase-js';
 import { asaasWegrow, emailsAsaas, listaEmails } from '@/lib/nfWegrow';
+import { completarEnderecoSeFaltar, enderecoParaAsaas } from '@/lib/enderecoAsaas';
 
 export const STATUS_PAGOS = ['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH'];
 const STATUS_ABERTOS = ['PENDING', 'OVERDUE', 'AWAITING_RISK_ANALYSIS'];
@@ -61,9 +62,15 @@ async function garantirClienteAsaas(db: SupabaseClient, empresaId: string, billi
   if (!customerId) {
     const busca = await asaasWegrow('GET', `/customers?cpfCnpj=${cnpj}`);
     customerId = busca.data?.[0]?.id;
-    if (!customerId) customerId = (await asaasWegrow('POST', '/customers', { name: razaoSocial, cpfCnpj: cnpj, ...emailsAsaas(email) })).id;
+    // Já nasce com endereço (sem CEP a NFS-e é recusada) e sem os avisos do Asaas
+    if (!customerId) customerId = (await asaasWegrow('POST', '/customers', {
+      name: razaoSocial, cpfCnpj: cnpj, ...emailsAsaas(email), ...(await enderecoParaAsaas(cnpj, billing?.endereco)),
+      externalReference: empresaId, notificationDisabled: true,
+    })).id;
     await db.from('clientes_wegrow').update({ asaas_customer_id: customerId }).eq('empresa_id', empresaId);
   }
+  // Cliente antigo no Asaas sem CEP: completa o endereço
+  await completarEnderecoSeFaltar(asaasWegrow, customerId!, cnpj, billing?.endereco);
   return { customerId: customerId!, razaoSocial };
 }
 

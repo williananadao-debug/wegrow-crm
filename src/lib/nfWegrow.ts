@@ -89,7 +89,10 @@ type Tomador = { unidadeId: string | null; nome: string; cnpj: string; valorChei
 // Cliente do Asaas pelo CNPJ (cria se não existir)
 async function clienteAsaasPorCnpj(cnpj: string, nome: string, email: string | null) {
   const busca = await asaasWegrow('GET', `/customers?cpfCnpj=${cnpj}`);
-  return (busca.data?.[0]?.id as string | undefined) || (await asaasWegrow('POST', '/customers', { name: nome, cpfCnpj: cnpj, ...emailsAsaas(email) })).id as string;
+  const existente = busca.data?.[0]?.id as string | undefined;
+  const { completarEnderecoSeFaltar, enderecoParaAsaas } = await import('@/lib/enderecoAsaas');
+  if (existente) { await completarEnderecoSeFaltar(asaasWegrow, existente, cnpj); return existente; }
+  return (await asaasWegrow('POST', '/customers', { name: nome, cpfCnpj: cnpj, ...emailsAsaas(email), ...(await enderecoParaAsaas(cnpj)), notificationDisabled: true })).id as string;
 }
 
 /** Campos de e-mail do cliente no Asaas: o primeiro em email, os outros em additionalEmails. */

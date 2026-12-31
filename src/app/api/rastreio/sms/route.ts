@@ -23,6 +23,8 @@ export async function POST(req: NextRequest) {
   if (!v) return NextResponse.json({ error: 'Veículo não encontrado.' }, { status: 404 });
   if (!v.chip_numero) return NextResponse.json({ error: 'Cadastre o número do chip no veículo.' }, { status: 400 });
 
+  // Economia de bateria são dois comandos seguidos: só pela internet
+  if (String(c.comando || '').startsWith('economia')) return NextResponse.json({ error: 'A economia de bateria vai pela internet (desmarque o envio por SMS).' }, { status: 400 });
   let texto: string;
   try {
     texto = c.comando ? (String(c.comando) in COMANDOS ? textoComando(c.comando as ComandoAparelho, c.params || {}) : '') : String(c.texto || '').trim();

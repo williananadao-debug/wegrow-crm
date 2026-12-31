@@ -98,6 +98,16 @@ export default function Aparelho({ v }: { v: Veiculo }) {
             <p className="text-[11px] text-slate-500">Menor = trajeto mais detalhado, mais dados do chip. Comum: 30 s ligado, 300 s desligado.</p>
           </div>
 
+          <div className="space-y-2 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3">
+            <p className="text-[10px] font-black uppercase text-emerald-300">Economia de bateria (moto ou veículo parado muito tempo)</p>
+            <p className="text-[11px] text-slate-300">Com a ignição desligada o rastreador passa a mandar <b>1 posição por hora</b> e o sinal de vida a cada <b>1 hora</b> (em vez de a cada 5 min): gasta bem menos a bateria do veículo. Ligado e andando continua igual (30 s). Enquanto estiver ligado, o aviso de &quot;rastreador sem comunicação&quot; não vai para o cliente.</p>
+            <p className="text-[11px] text-slate-400">Status agora: <b className={v.modo_economia ? 'text-emerald-300' : 'text-slate-200'}>{v.modo_economia ? 'economia ligada' : 'normal'}</b></p>
+            <div className="flex flex-wrap gap-2">
+              <button onClick={() => enviar('economia', undefined, `Ligar a economia de bateria em ${v.placa}? Parado, ele vai mandar posição só 1 vez por hora.`)} disabled={!!ocupado || viaSms} className={btn}>{ocupado === 'economia' && <Loader2 size={12} className="animate-spin" />}Ligar economia</button>
+              <button onClick={() => enviar('economia_desligar')} disabled={!!ocupado || viaSms} className={btn}>{ocupado === 'economia_desligar' && <Loader2 size={12} className="animate-spin" />}Voltar ao normal</button>
+            </div>
+          </div>
+
           <div className="space-y-1">
             <p className="text-[10px] font-black uppercase text-slate-500">Alarme de velocidade no próprio aparelho</p>
             <div className="flex flex-wrap items-center gap-2 text-xs text-slate-300">

@@ -7,7 +7,8 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { garantirDispositivoTraccar, traccarConfigurado, enviarTextoTraccar } from '@/lib/rastreio';
 
 export type ComandoAparelho = 'localizar' | 'status' | 'parametros' | 'versao' | 'rede' | 'reiniciar' | 'intervalo' | 'velocidade' | 'sos' | 'sos_limpar'
-  | 'vigilancia' | 'vibracao' | 'alarme_energia' | 'alarme_bateria' | 'alarme_ignicao' | 'curva' | 'distancia' | 'sinal_vida';
+  | 'vigilancia' | 'vibracao' | 'alarme_energia' | 'alarme_bateria' | 'alarme_ignicao' | 'curva' | 'distancia' | 'sinal_vida'
+  | 'economia' | 'economia_desligar';
 
 export const COMANDOS: Record<ComandoAparelho, { rotulo: string; ajuda: string }> = {
   localizar: { rotulo: 'Localizar agora', ajuda: 'Pede a posição na hora (WHERE#).' },
@@ -28,6 +29,14 @@ export const COMANDOS: Record<ComandoAparelho, { rotulo: string; ajuda: string }
   curva: { rotulo: 'Posição nas curvas', ajuda: 'Manda ponto a cada mudança de direção: trajeto mais fiel (ANGLEREP).' },
   distancia: { rotulo: 'Envio por distância', ajuda: 'Manda posição a cada X metros (DISTANCE).' },
   sinal_vida: { rotulo: 'Sinal de vida', ajuda: 'Intervalo do "estou vivo" com o carro parado (HBT).' },
+  economia: { rotulo: 'Economia de bateria (parado muito tempo)', ajuda: 'Desligado: 1 posição por hora e sinal de vida a cada 1 h; ligado continua 30 s.' },
+  economia_desligar: { rotulo: 'Economia de bateria: voltar ao normal', ajuda: 'Desligado: 1 posição a cada 5 min e sinal de vida a cada 5 min.' },
+};
+
+// Economia de bateria = mais de um comando, um depois do outro (mesmo texto que iria por SMS)
+const SEQUENCIAS: Partial<Record<ComandoAparelho, string[]>> = {
+  economia: ['TIMER,30,3600#', 'HBT,60#'],
+  economia_desligar: ['TIMER,30,300#', 'HBT,5#'],
 };
 
 type Params = { ligado?: number; desligado?: number; kmh?: number; segundos?: number; ativo?: boolean; numeros?: string[]; metros?: number; graus?: number; minutos?: number; sms?: boolean };
@@ -39,6 +48,7 @@ export function textoComando(cmd: ComandoAparelho, p: Params = {}): string {
     if (!Number.isFinite(n) || n < min || n > max) throw new Error(`${nome}: use de ${min} a ${max}.`);
     return n;
   };
+  if (SEQUENCIAS[cmd]) return SEQUENCIAS[cmd]!.join(' ');
   switch (cmd) {
     case 'localizar': return 'WHERE#';
     case 'status': return 'STATUS#';
@@ -70,6 +80,7 @@ export function textoComando(cmd: ComandoAparelho, p: Params = {}): string {
       return `ANGLEREP,ON,${int(p.graus ?? 30, 5, 180, 'Ângulo (graus)')},3#`;
     case 'distancia': return `DISTANCE,${p.ativo === false ? 0 : int(p.metros ?? 300, 50, 10000, 'Distância (m)')}#`;
     case 'sinal_vida': return `HBT,${int(p.minutos ?? 5, 1, 300, 'Intervalo (min)')}#`;
+    default: throw new Error('Comando inválido.');
   }
 }
 
@@ -94,7 +105,16 @@ export async function configurarAparelho(db: SupabaseClient, p: {
       deviceId = await garantirDispositivoTraccar(v.imei, v.placa);
       await db.from('rastreio_veiculos').update({ traccar_device_id: deviceId }).eq('id', v.id);
     }
-    const { naFila } = await enviarTextoTraccar(deviceId, texto);
+    // Sequência (economia de bateria): manda cada comando separado, com um respiro entre eles
+    const partes = SEQUENCIAS[p.comando] || [texto];
+    let naFila = false;
+    for (let i = 0; i < partes.length; i++) {
+      if (i) await new Promise(r => setTimeout(r, 1500));
+      naFila = (await enviarTextoTraccar(deviceId, partes[i])).naFila || naFila;
+    }
+    if (p.comando === 'economia' || p.comando === 'economia_desligar') {
+      await db.from('rastreio_veiculos').update({ modo_economia: p.comando === 'economia' }).eq('id', v.id);
+    }
     const mensagem = naFila
       ? 'Aparelho sem sinal agora: o comando fica na fila e vai quando ele comunicar.'
       : 'Comando entregue. A resposta do aparelho aparece abaixo em alguns segundos.';

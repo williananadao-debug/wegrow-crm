@@ -12,12 +12,13 @@ type ContaServico = { project_id: string; client_email: string; private_key: str
 export const ALERTAS_PADRAO: Record<string, boolean> = {
   bateria: true, alarme: true, cerca: true, velocidade: true, comando: true, offline: true, manutencao: true,
   // Ignição vem ligada; o cliente desliga em Notificações se não quiser (vale para o celular e a lista do app).
-  ignicao_ligada: true, ignicao_desligada: true, horario: true,
+  ignicao_ligada: true, ignicao_desligada: true, horario: true, movimento: true,
 };
 export const NOMES_ALERTA: Record<string, string> = {
   bateria: 'Bateria do veículo cortada (sem energia)', alarme: 'Outros alarmes (violação, pânico, vibração)', cerca: 'Entrada e saída de cercas', velocidade: 'Excesso de velocidade',
   comando: 'Bloqueio e desbloqueio', offline: 'Rastreador sem comunicação', manutencao: 'Manutenção vencendo',
   ignicao_ligada: 'Ignição ligada', ignicao_desligada: 'Ignição desligada', horario: 'Uso fora do horário permitido',
+  movimento: 'Veículo começou a andar',
 };
 
 let cacheToken: { valor: string; expira: number } | null = null;

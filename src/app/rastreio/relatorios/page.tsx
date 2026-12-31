@@ -22,7 +22,7 @@ const hoje = () => new Date().toLocaleDateString('en-CA');
 const menosDias = (n: number) => new Date(Date.now() - n * 86400_000).toLocaleDateString('en-CA');
 const dataBR = (d: string) => d.split('-').reverse().join('/');
 const TIPOS: Record<string, string> = {
-  alarme: 'Alarmes', cerca: 'Cercas', velocidade: 'Velocidade', ignicao_ligada: 'Ignição ligada', ignicao_desligada: 'Ignição desligada',
+  alarme: 'Alarmes', cerca: 'Cercas', velocidade: 'Velocidade', ignicao_ligada: 'Ignição ligada', ignicao_desligada: 'Ignição desligada', movimento: 'Começou a andar',
   offline: 'Sem comunicação', online: 'Voltou a comunicar', comando: 'Bloqueios', manutencao: 'Manutenção',
   horario: 'Fora do horário', sem_comunicacao: 'Sem comunicar há dias',
 };

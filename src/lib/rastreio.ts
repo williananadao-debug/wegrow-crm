@@ -16,7 +16,7 @@ type NovoEvento = {
 const TITULO_ALERTA: Record<string, string> = {
   alarme: '🚨 Alerta do rastreador', cerca: '📍 Cerca virtual', velocidade: '⚠️ Excesso de velocidade',
   comando: '🔒 Bloqueio', offline: '📡 Rastreador sem sinal', online: '📡 Rastreador voltou', manutencao: '🔧 Manutenção',
-  ignicao_ligada: '🔑 Ignição ligada', ignicao_desligada: '🔑 Ignição desligada', horario: '🕒 Uso fora do horário',
+  ignicao_ligada: '🔑 Ignição ligada', ignicao_desligada: '🔑 Ignição desligada', horario: '🕒 Uso fora do horário', movimento: '🚗 Veículo em movimento',
 };
 
 /** Grava o alerta e avisa o celular do dono do veículo (se ele quiser esse tipo de alerta). */
@@ -54,6 +54,14 @@ export const VIRTUAL_ANDANDO_KMH = 6;
 export const IGNICAO_SEM_INFO_MIN = 30;
 // Aviso de ignição do aparelho: ignora troca que vem logo depois da anterior (fio oscilando).
 export const IGNICAO_ANTIREPIQUE_S = 120;
+// "Desligada" informada acima disso é falsa (o GT06 às vezes manda ignição desligada andando).
+// O pacote de status repete a última velocidade do GPS, então desligar logo ao parar chega com
+// 10–15 km/h: o limite antigo (5 km/h) descartava desligamentos de verdade.
+export const IGNICAO_OFF_MAX_KMH = 25;
+// Alerta "começou a andar": passou de parado (< 5 km/h) para MOVIMENTO_KMH ou mais depois de
+// ficar parado pelo menos MOVIMENTO_PARADO_MIN (parada de trânsito/semáforo não avisa).
+export const MOVIMENTO_KMH = 10;
+export const MOVIMENTO_PARADO_MIN = 10;
 
 export function ignicaoVirtual(kmh: number, quando: string, atual: boolean | null, ultimoMovimento: string | null, aparelho: boolean | null = null): boolean {
   if (kmh >= VIRTUAL_ANDANDO_KMH) return true;
@@ -147,7 +155,7 @@ export async function processarWebhookTraccar(db: SupabaseClient, corpoBruto: un
   if (!imei) return 'sem device.uniqueId';
 
   const { data: v } = await db.from('rastreio_veiculos')
-    .select('id, empresa_id, placa, limite_velocidade, ultima_velocidade, ultima_posicao_em, traccar_device_id, ignicao, ignicao_virtual, ultimo_movimento_em, carregando, alimentacao_pela_chave')
+    .select('id, empresa_id, placa, limite_velocidade, ultima_velocidade, ultima_posicao_em, traccar_device_id, ignicao, ignicao_virtual, ultimo_movimento_em, carregando, alimentacao_pela_chave, modo_economia')
     .eq('imei', imei).eq('status', 'ativo').maybeSingle();
   if (!v) return `imei ${imei} não cadastrado`;
 
@@ -234,6 +242,17 @@ export async function processarWebhookTraccar(db: SupabaseClient, corpoBruto: un
           feito.push('alerta sem energia');
         }
       }
+      if (!corpo.event && kmh >= MOVIMENTO_KMH && Number(v.ultima_velocidade || 0) < 5) {
+        const r = await avisoMovimento(db, v, kmh, quando, pos.latitude, pos.longitude);
+        if (r) feito.push(r);
+      }
+      // Aviso de ignição pelo que o APARELHO informou na posição (fio pós-chave), na hora e no
+      // sentido certos. Os eventos ignitionOn/Off do Traccar chegavam atrasados e fora de ordem
+      // (status do GT06 com horário do último GPS) e por isso saíam trocados (OWC3C56, 31/12/2026).
+      if (!corpo.event && !virtual && typeof attrs.ignition === 'boolean' && v.ignicao !== null && attrs.ignition !== v.ignicao) {
+        const r = await avisoIgnicaoAparelho(db, v, attrs.ignition, kmh, pos.deviceTime || quando, pos.latitude, pos.longitude);
+        feito.push(r);
+      }
       // Ignição virtual NÃO gera aviso de ligou/desligou: é só uma estimativa pelo movimento
       // (parou 4 min no trânsito = "desligou"), então virava ~30 avisos por dia sem sentido.
       // O estado (ligada/desligada) continua no mapa e na lógica de reboque.
@@ -243,28 +262,15 @@ export async function processarWebhookTraccar(db: SupabaseClient, corpoBruto: un
   }
 
   const ev = corpo.event;
-  // Com ignição virtual, os eventos de ignição do aparelho não valem (sem fio, ele erra)
-  if (ev?.type && v.ignicao_virtual && (ev.type === 'ignitionOn' || ev.type === 'ignitionOff')) return `${v.placa}: ${feito.join(', ') || 'comunicação'}`;
-  // Ignição do aparelho (GT06 manda irregular): "desligada" com o veículo andando é falso; e não
-  // repete o mesmo aviso (ligada → ligada). Evita alerta de ignição com o carro em movimento.
-  if (ev?.type === 'ignitionOn' || ev?.type === 'ignitionOff') {
-    const kmhEv = Math.round((Number(pos?.speed) || 0) * NOS_PARA_KMH);
-    if (ev.type === 'ignitionOff' && (kmhEv >= 5 || Number(v.ultima_velocidade || 0) >= 5)) {
-      return `${v.placa}: ${[...feito, 'ignição desligada ignorada (andando)'].join(', ')}`;
-    }
-    const { data: ultIgn } = await db.from('rastreio_eventos').select('tipo, ocorrido_em').eq('veiculo_id', v.id)
-      .in('tipo', ['ignicao_ligada', 'ignicao_desligada']).order('ocorrido_em', { ascending: false }).limit(1).maybeSingle();
-    const tipoNovo = ev.type === 'ignitionOn' ? 'ignicao_ligada' : 'ignicao_desligada';
-    if (ultIgn?.tipo === tipoNovo) return `${v.placa}: ${[...feito, 'ignição repetida ignorada'].join(', ')}`;
-    // Fio de ignição oscilando (ex.: liga/desliga em 2 s com o carro parado): troca em menos de
-    // IGNICAO_ANTIREPIQUE_S desde o último aviso não vira aviso novo.
-    const quandoEv = Date.parse(ev.eventTime || agora);
-    if (ultIgn?.ocorrido_em && quandoEv - Date.parse(ultIgn.ocorrido_em) < IGNICAO_ANTIREPIQUE_S * 1000) {
-      return `${v.placa}: ${[...feito, 'ignição oscilando ignorada'].join(', ')}`;
-    }
-  }
+  // Eventos de ignição do Traccar não viram aviso: o aviso sai da posição (avisoIgnicaoAparelho).
+  // Com ignição virtual também não valem (sem fio, o aparelho erra).
+  if (ev?.type === 'ignitionOn' || ev?.type === 'ignitionOff') return `${v.placa}: ${feito.join(', ') || 'comunicação'}`;
   // Rastreador ligado pela chave (moto): desligar o veículo corta a energia e o sinal do aparelho;
   // isso não vira alerta de bateria cortada / rastreador desligado / sem sinal.
+  // Modo economia de bateria: o aparelho manda sinal de vida a cada 1 h de propósito
+  if (v.modo_economia && (ev?.type === 'deviceOffline' || ev?.type === 'deviceOnline')) {
+    return `${v.placa}: ${[...feito, 'sem comunicação ignorado (modo economia)'].join(', ')}`;
+  }
   if (v.alimentacao_pela_chave && (ev?.type === 'deviceOffline' || ev?.type === 'deviceOnline'
     || (ev?.type === 'alarm' && ['powerCut', 'powerOff', 'lowBattery'].includes(String(ev.attributes?.alarm || ''))))) {
     return `${v.placa}: ${[...feito, 'aviso de energia ignorado (ligado pela chave)'].join(', ')}`;
@@ -280,6 +286,47 @@ export async function processarWebhookTraccar(db: SupabaseClient, corpoBruto: un
     }
   }
   return `${v.placa}: ${feito.join(', ') || 'comunicação'}`;
+}
+
+/**
+ * Aviso de ignição ligada/desligada a partir da troca informada pelo aparelho. Filtros:
+ * "desligada" andando rápido é falsa; não repete o mesmo aviso; troca em menos de
+ * IGNICAO_ANTIREPIQUE_S desde o último aviso é o fio oscilando.
+ */
+async function avisoIgnicaoAparelho(
+  db: SupabaseClient, v: { id: string; empresa_id: string; placa: string }, ligada: boolean, kmh: number, quando: string, lat: number, lng: number,
+): Promise<string> {
+  if (!ligada && kmh >= IGNICAO_OFF_MAX_KMH) return 'ignição desligada ignorada (andando)';
+  const { data: ult } = await db.from('rastreio_eventos').select('tipo, ocorrido_em').eq('veiculo_id', v.id)
+    .in('tipo', ['ignicao_ligada', 'ignicao_desligada']).order('ocorrido_em', { ascending: false }).limit(1).maybeSingle();
+  const tipo = ligada ? 'ignicao_ligada' : 'ignicao_desligada';
+  if (ult?.tipo === tipo) return 'ignição repetida ignorada';
+  const t = Date.parse(quando);
+  if (ult?.ocorrido_em && Math.abs(t - Date.parse(ult.ocorrido_em)) < IGNICAO_ANTIREPIQUE_S * 1000) return 'ignição oscilando ignorada';
+  await registrarEvento(db, {
+    empresa_id: v.empresa_id, veiculo_id: v.id, tipo,
+    mensagem: `${v.placa}: ignição ${ligada ? 'ligada' : 'desligada'}`, lat, lng, ocorrido_em: quando,
+  });
+  return `aviso ${tipo}`;
+}
+
+/** "Veículo começou a andar" depois de um tempo parado (1 aviso por saída). */
+async function avisoMovimento(
+  db: SupabaseClient, v: { id: string; empresa_id: string; placa: string }, kmh: number, quando: string, lat: number, lng: number,
+): Promise<string | null> {
+  const limite = new Date(Date.parse(quando) - MOVIMENTO_PARADO_MIN * 60_000).toISOString();
+  // Andou há pouco (parada curta): não é saída nova
+  const { data: andou } = await db.from('rastreio_posicoes').select('id').eq('veiculo_id', v.id)
+    .gte('velocidade', MOVIMENTO_KMH).gte('registrado_em', limite).lt('registrado_em', quando).limit(1).maybeSingle();
+  if (andou) return null;
+  const { data: recente } = await db.from('rastreio_eventos').select('id').eq('veiculo_id', v.id).eq('tipo', 'movimento')
+    .gte('ocorrido_em', limite).limit(1).maybeSingle();
+  if (recente) return null;
+  await registrarEvento(db, {
+    empresa_id: v.empresa_id, veiculo_id: v.id, tipo: 'movimento',
+    mensagem: `${v.placa}: veículo começou a andar (${kmh} km/h)`, lat, lng, ocorrido_em: quando,
+  });
+  return 'aviso de movimento';
 }
 
 /** Cercas virtuais (círculos) do veículo: avisa só quando troca de dentro↔fora. */

@@ -20,13 +20,14 @@ export type Veiculo = {
   endereco?: string | null; grupo?: string | null; odometro_km?: number | null; ignicao_virtual?: boolean;
   fotos?: { path: string; nome: string; em: string }[] | null; // fotos da instalação
   alimentacao_pela_chave?: boolean; // moto: rastreador ligado pela chave (sem alerta de bateria ao desligar)
+  modo_economia?: boolean; // economia de bateria ligada pelo painel (Comandos do aparelho)
   consumo_km_l?: number | null; horario_uso?: { dias?: number[]; inicio?: string; fim?: string } | null; ocorrencia_aberta_id?: number | null;
 };
 
 export type Evento = { id: number; veiculo_id: string; tipo: string; mensagem: string; lat: number | null; lng: number | null; lido: boolean; ocorrido_em: string };
 
 // Colunas que o mapa precisa — nunca select('*') de posições (tabela grande).
-export const COLUNAS_VEICULO = 'id, empresa_id, cliente_id, placa, descricao, tipo, imei, modelo_rastreador, chip_numero, chip_operadora, tem_bloqueio, traccar_device_id, instalado_em, instalado_por, limite_velocidade, status, bloqueado, ultima_lat, ultima_lng, ultima_velocidade, ultimo_curso, ignicao, bateria_externa, ultima_posicao_em, ultima_comunicacao_em, satelites, sinal_gsm, bateria_interna, carregando, endereco, grupo, odometro_km, ignicao_virtual, consumo_km_l, horario_uso, ocorrencia_aberta_id, alimentacao_pela_chave, fotos';
+export const COLUNAS_VEICULO = 'id, empresa_id, cliente_id, placa, descricao, tipo, imei, modelo_rastreador, chip_numero, chip_operadora, tem_bloqueio, traccar_device_id, instalado_em, instalado_por, limite_velocidade, status, bloqueado, ultima_lat, ultima_lng, ultima_velocidade, ultimo_curso, ignicao, bateria_externa, ultima_posicao_em, ultima_comunicacao_em, satelites, sinal_gsm, bateria_interna, carregando, endereco, grupo, odometro_km, ignicao_virtual, consumo_km_l, horario_uso, ocorrencia_aberta_id, alimentacao_pela_chave, modo_economia, fotos';
 
 export const OFFLINE_MIN = 30; // sem comunicação há mais que isso = offline
 
